@@ -6,7 +6,7 @@ catalog:
   typescript: 7.0.2
   esbuild: 0.28.2
   '@types/node': 24.19.1
-  zod: 4.6.5
+  zod: 4.6.6
   yaml: 2.9.1
   gray-matter: 4.0.3
   loro-crdt: 1.16.4
@@ -46,8 +46,8 @@ catalog:
   drizzle-kit: ^0.30.0
   tailwindcss: ^4.3.3
   '@tailwindcss/vite': ^4.3.3
-  vite: ^6.4.3
-  electron: ^44.5.1
+  vite: ^6.4.5
+  electron: ^44.9.1
   electron-vite: ^5.0.0
   '@electron/rebuild': ^4.2.0
   electron-builder: ^26.15.3
