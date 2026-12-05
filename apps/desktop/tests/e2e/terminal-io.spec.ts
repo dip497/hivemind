@@ -108,10 +108,10 @@ test("a path or address a terminal shows opens on Ctrl+click only: a plain click
   await printed("echo ./notes.ts", "./notes.ts");
   await follows("a path", async () => (await code.count()) === 1);
   await printed("echo https://example.invalid/text", "https://example.invalid/text");
-  await follows("an address", async () => (await opened()).includes("https://example.invalid/text"));
+  await follows("an address", async () => (await opened()).some((u) => u === "https://example.invalid/text"));
   // A link a program prints as one (OSC 8), under text of its own.
   await printed(String.raw`printf '\e]8;;https://example.invalid/osc\e\\osc-link\e]8;;\e\\\n'`, "osc-link");
-  await follows("a link printed as one", async () => (await opened()).includes("https://example.invalid/osc"));
+  await follows("a link printed as one", async () => (await opened()).some((u) => u === "https://example.invalid/osc"));
   // A page on this computer opens in a Browser tile, never the system's browser.
   const browserTile = (on: boolean) => page.evaluate((e) => window.hive.settingsSet("plugins.state.tool:@hivemind/web", { enabled: e }), on);
   await browserTile(true);
