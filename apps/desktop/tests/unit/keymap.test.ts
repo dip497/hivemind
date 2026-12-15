@@ -36,7 +36,7 @@ test("⌘ is the app's modifier on a Mac, Ctrl elsewhere", () => {
 });
 
 test("Esc on the canvas is tried in order, and Shift+Esc only undocks", () => {
-  assert.deepEqual(on("canvas", "Escape", "Escape"), ["stop-arrow", "leave-fullscreen", "deselect", "fit-all"]);
+  assert.deepEqual(on("canvas", "Escape", "Escape"), ["stop-arrow", "leave-fullscreen", "deselect"]);
   assert.deepEqual(on("canvas", "Escape", "Escape", { shift: true }), ["undock"]);
   assert.deepEqual(on("anywhere", "Escape", "Escape"), [], "a terminal's program keeps Esc");
 });
@@ -64,7 +64,11 @@ test("a number pad key is a digit only while Num Lock makes it type one", () => 
   const off: [string, string][] = [["End", "Numpad1"], ["ArrowDown", "Numpad2"], ["ArrowLeft", "Numpad4"], ["Home", "Numpad7"], ["Insert", "Numpad0"]];
   for (const where of ["anywhere", "terminal", "canvas"] as const) {
     for (const [key, code] of off) {
-      for (const ctrl of [false, true]) assert.deepEqual(on(where, key, code, { ctrl }), [], `${ctrl ? "Ctrl+" : ""}${key} on ${code} at ${where}`);
+      for (const ctrl of [false, true]) {
+        // The pad's arrows are arrows: on the canvas they move the selection, as the arrow keys do.
+        const arrow = where === "canvas" && !ctrl && key.startsWith("Arrow") ? [`move-${key.slice(5).toLowerCase()}`] : [];
+        assert.deepEqual(on(where, key, code, { ctrl }), arrow, `${ctrl ? "Ctrl+" : ""}${key} on ${code} at ${where}`);
+      }
     }
   }
   // Num Lock on: the digit, as the top row's.
@@ -86,4 +90,14 @@ test("a digit key that types a sign a row names is that sign: French Ctrl+6 size
   assert.deepEqual(on("canvas", "-", "Digit6"), ["new-frame"]);
   // A US 6 is tile 6.
   assert.deepEqual(on("anywhere", "6", "Digit6", { ctrl: true }), ["tile:6"]);
+});
+
+test("the canvas answers the design-tool camera keys and moves the selection with the arrows", () => {
+  assert.deepEqual(on("canvas", "!", "Digit1", { shift: true }), ["fit-all"]);
+  assert.deepEqual(on("canvas", "@", "Digit2", { shift: true }), ["focus-selected"]);
+  assert.deepEqual(on("canvas", ")", "Digit0", { shift: true }), ["zoom-reset"]);
+  assert.deepEqual(on("canvas", "ArrowLeft", "ArrowLeft"), ["move-left"]);
+  assert.deepEqual(on("canvas", "ArrowDown", "ArrowDown", { shift: true }), ["move-down-more"]);
+  assert.deepEqual(on("canvas", "1", "Digit1"), ["new-terminal"], "a bare digit is not Shift+digit");
+  assert.deepEqual(on("terminal", "ArrowLeft", "ArrowLeft"), [], "a terminal keeps its arrows");
 });

@@ -42,6 +42,7 @@ import { snapViewportCrisp, CameraMoves, FocusMode, FocusOnTile, PanMomentum, Vi
 import { buildBaseNodes, reuseNodes } from "../../canvas-node-build";
 import type { WorkspaceViewPlugin, WorkspaceViewProps } from "../workspace-view";
 import { useCanvasRuntime } from "./canvas-runtime";
+import { MAX_ZOOM, MIN_ZOOM, WHEEL_PAN_SPEED } from "../../canvas-wheel";
 import { tileKind, useTilesVersion } from "../../tiles";
 import { agentById, useAgents } from "../../agents";
 import { notReady, useAgentPresence } from "../../agent-plugins";
@@ -575,9 +576,10 @@ export function CanvasView({ model, commands }: WorkspaceViewProps) {
           nodeTypes={nodeTypes}
           defaultViewport={rt.currentViewportRef.current}
           // Low enough for Fit to view to fit a canvas several screens wide; 0.25 left most of it off-screen.
-          minZoom={0.1}
-          maxZoom={2.5}
+          minZoom={MIN_ZOOM}
+          maxZoom={MAX_ZOOM}
           panOnScroll
+          panOnScrollSpeed={WHEEL_PAN_SPEED}
           // Excalidraw/Figma model: hold Space to pan with left-drag; plain
           // left-drag does rubber-band selection.
           panActivationKeyCode="Space"

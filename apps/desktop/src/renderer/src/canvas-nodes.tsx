@@ -25,6 +25,9 @@ import { NodeResizer, useReactFlow, type NodeTypes } from "@xyflow/react";
 import { Pin, X } from "./components/icons";
 import { Button } from "./components/ui/button";
 import { clampAnchor } from "./pin-anchor";
+import { inEditable } from "./dom-focus";
+import { IS_MAC } from "./shortcut";
+import { wheelPan, wheelZoom } from "./canvas-wheel";
 import { FrameNode, type FrameNodeData } from "./FrameNode";
 import { TileSlot } from "./workspace/tile-host";
 import { tilePlugin, tileSurfaces, useTilesVersion } from "./tiles";
@@ -405,89 +408,44 @@ function TileShell({
   );
 }
 
-// Does this tile OWN the wheel — i.e. does it contain scrollable content the
-// wheel should drive instead of panning the canvas? This is deliberately
-// POSITION-INDEPENDENT (it asks "could this scroll?", not "is there room left in
-// this direction?"). That's the key to killing the trackpad-momentum leak: if we
-// only suppressed the pan while there was scroll room, hitting the boundary
-// mid-flick would flip to panning and the inertia tail would jerk the canvas.
-// By owning the whole wheel whenever the tile has any scroller, there is no
-// scroll↔pan transition for momentum to exploit — the wheel scrolls the content,
-// and at the edge it simply stops (overscroll-behavior:contain keeps it there).
-function tileOwnsWheel(el: HTMLElement, target: EventTarget | null): boolean {
-  // Terminal fast path: xterm's scrollable `.xterm-viewport` is a SIBLING of the
-  // `.xterm-screen` the cursor hits, so the ancestor walk would miss it. A
-  // terminal always owns the wheel (you never pan the board by scrolling a
-  // terminal — predictable, and matches every editor/terminal UI).
-  if (el.querySelector(".xterm-viewport")) return true;
-  // Other tiles (diff / editor / markdown / lists): own the wheel if a
-  // native-scroll ancestor of the cursor target has overflowing content. This
-  // stays true at the scroll boundary (scrollHeight > clientHeight regardless of
-  // scrollTop), so the momentum tail can't leak into a pan.
-  let node = target instanceof HTMLElement ? target : null;
-  while (node && node !== el.parentElement) {
-    const ov = getComputedStyle(node);
-    const sy = ov.overflowY === "auto" || ov.overflowY === "scroll";
-    const sx = ov.overflowX === "auto" || ov.overflowX === "scroll";
-    if ((sy && node.scrollHeight > node.clientHeight) || (sx && node.scrollWidth > node.clientWidth)) return true;
-    node = node.parentElement;
-  }
-  return false;
+/** Is Space held while nothing is typed into: Space+drag then pans, over a tile too. */
+let spaceHeld = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", (e) => { if (e.code === "Space" && !inEditable(e.target)) spaceHeld = true; }, { capture: true });
+  window.addEventListener("keyup", (e) => { if (e.code === "Space") spaceHeld = false; }, { capture: true });
+  window.addEventListener("blur", () => { spaceHeld = false; });
 }
 
-// Single wheel authority for a tile, via a NATIVE non-passive listener (React's
-// synthetic wheel handlers are passive — preventDefault is a no-op). Every tile
-// carries `nowheel` so react-flow's own panOnScroll/zoom never fires over a tile;
-// THIS handler is the sole decider of scroll-vs-pan over a tile:
-//   • Ctrl/⌘ + wheel              → zoom the canvas toward the cursor (always).
-//   • SELECTED tile               → content owns the wheel (xterm/diff/editor); no pan.
-//   • internal scroll under cursor → let that element scroll; no pan. (This is the
-//                                    "don't pan while the terminal still has
-//                                    scrollback under the cursor" behaviour.)
-//   • otherwise (unselected, no inner scroll / at boundary) → pan the canvas.
+// A tile's wheel and drag, by the canvas's rules: a tile that is not selected is part of the canvas,
+// so the wheel pans and Ctrl/⌘+wheel or a pinch zooms, exactly as over empty canvas (same speed, same
+// zoom steps); the selected tile scrolls its own content. Every tile carries `nowheel`, so this
+// handler is the one that decides. Capture phase, so it runs before xterm's own wheel handler.
 function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | null> {
   const { getViewport, setViewport, screenToFlowPosition } = useReactFlow();
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // Ctrl/Cmd+wheel ZOOMS the canvas — even over a tile and even when the tile
-    // is selected. Runs in the CAPTURE phase (always) so it beats xterm's own
-    // wheel handler; otherwise a selected terminal would scroll instead of zoom.
-    const onZoom = (e: WheelEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
+    const onWheel = (e: WheelEvent) => {
+      const zooming = e.ctrlKey || e.metaKey;
+      if (selected && !zooming) return;
       e.preventDefault();
       e.stopPropagation();
-      const { x, y, zoom } = getViewport();
-      const f = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-      const next = Math.min(2.5, Math.max(0.25, zoom * factor));
-      setViewport({ x: x + f.x * (zoom - next), y: y + f.y * (zoom - next), zoom: next });
+      const vp = getViewport();
+      if (zooming) {
+        const next = wheelZoom(vp.zoom, e, IS_MAC);
+        const f = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+        setViewport({ x: vp.x + f.x * (vp.zoom - next), y: vp.y + f.y * (vp.zoom - next), zoom: next });
+        return;
+      }
+      const { dx, dy } = wheelPan(e, IS_MAC);
+      setViewport({ x: vp.x - dx, y: vp.y - dy, zoom: vp.zoom });
     };
-    el.addEventListener("wheel", onZoom, { passive: false, capture: true });
+    el.addEventListener("wheel", onWheel, { passive: false, capture: true });
 
-    // BUBBLE phase: the tile content (xterm/diff/editor) gets the wheel FIRST
-    // and scrolls itself; `nowheel` on the wrapper keeps react-flow out entirely,
-    // so a no-op here means "the content scrolled, the canvas did NOT pan".
-    const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.metaKey) return; // zoom handled by onZoom (capture phase)
-      // A selected tile always keeps the wheel for its own content (matches the
-      // focus model; also covers Monaco, which scrolls via transform not native
-      // overflow). Any tile that owns scrollable content keeps it too — and at
-      // the scroll boundary the wheel just stops, it does NOT flip into a pan
-      // (the trackpad-momentum leak). Only a tile with NO scroller pans.
-      if (selected || tileOwnsWheel(el, e.target)) return;
-      e.preventDefault();
-      const { x, y, zoom } = getViewport();
-      setViewport({ x: x - e.deltaX, y: y - e.deltaY, zoom });
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-
-    // Middle/right-mouse drag pans the canvas EVEN over a tile. react-flow's
-    // pane-pan only fires on the pane itself — a tile (a node) captures the
-    // pointer, so panOnDrag=[1,2] does nothing once the cursor is over a tile.
-    // Drive the pan ourselves when the tile is unselected (a selected tile keeps
-    // middle/right for its own use, e.g. terminal middle-click paste).
+    // A tile (a node) takes the pointer, so react-flow's pane pan never starts over one: drive it here.
+    // Middle drag pans anywhere (Linux sends a three-finger drag as the middle button), Space+left drag
+    // pans anywhere, right drag pans over a tile that is not selected (a selected one keeps its menu).
     let panning = false;
     let lastX = 0, lastY = 0;
     const onMove = (ev: PointerEvent) => {
@@ -502,14 +460,8 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
       try { el.releasePointerCapture(ev.pointerId); } catch { /* already released */ }
     };
     const onDown = (ev: PointerEvent) => {
-      // MIDDLE-button drag pans the canvas ANYWHERE — even over a selected tile.
-      // On Linux a 3-finger trackpad drag is commonly routed to the middle
-      // button, so this is the closest thing to "3-finger pans the panel" the
-      // web platform can see (it never exposes finger count). RIGHT-button pan
-      // stays unselected-only so a selected tile keeps its own right-click use.
-      const isMiddle = ev.button === 1;
-      const isRight = ev.button === 2;
-      if (!isMiddle && !(isRight && !selected)) return;
+      const pans = ev.button === 1 || (ev.button === 0 && spaceHeld) || (ev.button === 2 && !selected);
+      if (!pans) return;
       ev.preventDefault();
       ev.stopPropagation();
       panning = true;
@@ -522,8 +474,7 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
     el.addEventListener("pointercancel", endPan);
 
     return () => {
-      el.removeEventListener("wheel", onZoom, { capture: true });
-      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("wheel", onWheel, { capture: true });
       el.removeEventListener("pointerdown", onDown, { capture: true });
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", endPan);
