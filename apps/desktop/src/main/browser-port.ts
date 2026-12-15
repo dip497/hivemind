@@ -27,7 +27,7 @@ const REFUSED = new Set([
 const COOKIE_READS = new Set(["Storage.getCookies", "Network.getAllCookies", "Network.getCookies"]);
 /** Commands that change a site's cookies or data, and where each says which site. */
 const COOKIE_WRITES = new Set(["Network.setCookie", "Network.setCookies", "Storage.setCookies", "Network.deleteCookies", "Storage.clearDataForOrigin"]);
-const WORTH_READING = /"(?:Input\.|Target\.|Browser\.|Storage\.|Network\.|Page\.reload"|Page\.printToPDF"|Page\.handleJavaScriptDialog"|Page\.setDownloadBehavior")/;
+const WORTH_READING = /"(?:Input\.|Target\.|Browser\.|Storage\.|Network\.|Page\.reload"|Page\.bringToFront"|Page\.printToPDF"|Page\.handleJavaScriptDialog"|Page\.setDownloadBehavior")/;
 /** Commands that change what the person sees: the page says who is driving it while they come. */
 const ACTS = /"(?:Input\.|Page\.navigate"|Page\.reload")/;
 /** Ids the relay asks Chromium with itself; their answers are its own. */
@@ -332,6 +332,9 @@ function relay(client: WebSocket, to: string, own: string | undefined, pages: Br
           if (m.method === "Target.attachToTarget" && typeof m.id === "number") attaching.set(m.id, target);
         }
         if (m?.method === "Target.getTargets" && typeof m.id === "number") listing.add(m.id);
+        // Chromium would raise the app's window over the person's other apps: a tile's page is
+        // already shown where it is, so there is nothing to bring forward.
+        if (m?.method === "Page.bringToFront" || m?.method === "Target.activateTarget") { answer(m, { result: {} }); return; }
       }
       toChromium(text);
     });

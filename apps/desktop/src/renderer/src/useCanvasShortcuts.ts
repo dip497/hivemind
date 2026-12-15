@@ -8,11 +8,15 @@ import { panelOrder } from "./workspace/panel-order";
 import { canSpawnKind } from "./tiles/api";
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { inEditable } from "./dom-focus";
+import { SNAP_GRID } from "./canvas-sizing";
 import { IS_MAC, runShortcut } from "./shortcut";
 import { actionsFor } from "../../shared/keymap";
 import type { TileInstance } from "./canvas-persistence";
 import type { Board } from "./board-objects/useBoard";
 import type { BoardChoice } from "./board-objects/board-model";
+
+/** The canvas grid, so an arrow-key move lands where a drag would. */
+const MOVE_STEP = SNAP_GRID;
 
 type FocusModeReq = { id: string | null; n: number } | null;
 
@@ -28,6 +32,8 @@ export interface CanvasShortcutsCtx {
   frameOpen: (frameId: string, kind: string) => void;
   focusTile: (id: string) => void;
   closeTile: (id: string) => void;
+  /** Move a tile by this much on the canvas, keeping its frame. False: it has no place to move from. */
+  moveTileBy: (id: string, dx: number, dy: number) => boolean;
   setSelectedTileId: Dispatch<SetStateAction<string | null>>;
   setFocusModeReq: Dispatch<SetStateAction<FocusModeReq>>;
   selectedTileIdRef: MutableRefObject<string | null>;
@@ -43,7 +49,7 @@ export interface CanvasShortcutsCtx {
 
 export function useCanvasShortcuts(ctx: CanvasShortcutsCtx) {
   const {
-    repoPath, spawnDefaultAgent, spawnSelectedAgent, spawnVis, spawnBrowser, addFrame, frameOpen, focusTile, closeTile,
+    repoPath, spawnDefaultAgent, spawnSelectedAgent, spawnVis, spawnBrowser, addFrame, frameOpen, focusTile, closeTile, moveTileBy,
     setSelectedTileId, setFocusModeReq, selectedTileIdRef, selectedFrameIdRef,
     focusModeNonceRef, tilesRef, boardRef, addBoard, onCanvas,
   } = ctx;
@@ -92,6 +98,19 @@ export function useCanvasShortcuts(ctx: CanvasShortcutsCtx) {
         const i = tiles.findIndex((t) => t.id === selectedTileIdRef.current);
         select(tiles[((i < 0 ? (by > 0 ? -1 : 0) : i) + by + tiles.length) % tiles.length]?.id);
       };
+      // Arrow keys move the board's selection, else the selected tile: one grid step, ten with Shift.
+      const move = /^move-(left|right|up|down)(-more)?$/.exec(action);
+      if (move) {
+        if (!onCanvas()) return false;
+        const by = move[2] ? MOVE_STEP * 10 : MOVE_STEP;
+        const dx = move[1] === "left" ? -by : move[1] === "right" ? by : 0;
+        const dy = move[1] === "up" ? -by : move[1] === "down" ? by : 0;
+        const box = board.selectedId ? board.objectsRef.current.find((o) => o.id === board.selectedId) : undefined;
+        if (box && "x" in box && box.x !== undefined && box.y !== undefined) return board.moveTo(box.id, box.x + dx, box.y + dy);
+        const id = selectedTileIdRef.current;
+        if (!id) return false;
+        return moveTileBy(id, dx, dy);
+      }
       if (action.startsWith("tile:")) {
         // As the Layers panel lists them, when it is shown; else in the order opened.
         const n = Number(action.slice(5)) - 1;
@@ -126,7 +145,10 @@ export function useCanvasShortcuts(ctx: CanvasShortcutsCtx) {
         case "duplicate": if (!onCanvas() || !board.selectedId) return false; return board.duplicate(board.selectedId);
         case "remove-selected": if (!onCanvas() || !board.selectedId) return false; return board.remove(board.selectedId);
         case "stop-arrow": if (board.arrowFrom === undefined) return false; return board.cancelArrow();
-        case "deselect": if (!board.selectedId) return false; return board.select(null);
+        case "deselect":
+          if (board.selectedId) return board.select(null);
+          if (!selectedTileIdRef.current) return false;
+          return setSelectedTileId(null);
         case "fit-all": return setFocusModeReq({ id: null, n: ++focusModeNonceRef.current });
         case "rename-frame": {
           const sel = selectedFrameIdRef.current;

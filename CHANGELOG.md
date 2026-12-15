@@ -10,6 +10,10 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 ## [Unreleased]
 
 - Fixed: the mouse wheel scrolls a full-screen program in a terminal, such as Claude Code or vim, as far per turn as it scrolls the terminal's own history. It moved one line per wheel event.
+- Added: the canvas answers the design-tool camera keys: Shift+1 zooms to fit everything, Shift+2 to the selected tile, Shift+0 to 100%. The arrow keys move the selected tile or widget one grid step, ten with Shift. Esc no longer zooms out once nothing is selected.
+- Fixed: scrolling or a two-finger swipe over a tile you have not clicked pans the canvas instead of doing nothing, Space+drag pans over tiles, and pinch zoom over a tile is as smooth as over the empty canvas.
+- Fixed: an agent using a Browser tile no longer pulls Hivemind in front of the app you are working in.
+
 ## [2026.11.3] — 2026-11-19
 
 - Added: view protocol 1.19: a view with the new permission `workspace:code` finds a frame's files and lines with fff (`hm.code.findFiles`, `hm.code.grep`, a page at a time) and opens a file in the frame's editor at a line (`hm.code.open`). An older app refuses to install a view that asks for it.

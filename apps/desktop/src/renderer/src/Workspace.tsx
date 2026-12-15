@@ -293,6 +293,13 @@ export function Workspace({ cwd, repoPath, root = null, updateAvailable = false,
     });
   }, []);
 
+  const moveTileBy = useCallback((id: string, dx: number, dy: number) => {
+    const at = positionsRef.current[id];
+    if (!at) return false;
+    commitPosition(id, at.x + dx, at.y + dy);
+    return true;
+  }, [commitPosition]);
+
   // Tile selection — the one tile that takes keyboard input, in every view.
   const [selectedTileId, setSelectedTileId, selectedTileIdRef] = useStateWithRef<string | null>(null);
   // Focus mode: fitView to one node (`.`) / fit all (Esc). Same nonce pattern
@@ -1181,7 +1188,7 @@ export function Workspace({ cwd, repoPath, root = null, updateAvailable = false,
 
   // Keyboard shortcuts + menu event listeners. See useCanvasShortcuts.
   useCanvasShortcuts({
-    repoPath, spawnDefaultAgent, spawnSelectedAgent, spawnVis, spawnBrowser, addFrame, frameOpen, focusTile, closeTile,
+    repoPath, spawnDefaultAgent, spawnSelectedAgent, spawnVis, spawnBrowser, addFrame, frameOpen, focusTile, closeTile, moveTileBy,
     setSelectedTileId, setFocusModeReq, selectedTileIdRef, selectedFrameIdRef,
     focusModeNonceRef, tilesRef, boardRef, addBoard,
     onCanvas: () => (activeViewIdRef.current ?? FALLBACK_VIEW_ID) === "canvas",

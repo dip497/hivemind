@@ -30,7 +30,7 @@ export function defaultSizeForKind(kind: TileKind): { width: number; height: num
 // `.react-flow__node` 280ms transition (Linear-app ease-out-quint) animates
 // that travel. THAT is the "smooth land" moment. Below ~4px the travel is too
 // small to read as motion.
-const SNAP_GRID = 8;
+export const SNAP_GRID = 8;
 export const snapToGrid = (v: number): number => Math.round(v / SNAP_GRID) * SNAP_GRID;
 
 // Frame auto-fit geometry. Frames are sized to the bbox of their member tiles
