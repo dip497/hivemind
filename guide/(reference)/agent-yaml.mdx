@@ -155,7 +155,9 @@ pastedImages: true       # a photo's path pasted alone is attached as an image
 ### transcript
 
 If the agent writes its session as JSON lines, `session.transcript` maps each line to messages,
-tool uses and results. Claude Code's mapping:
+tool uses and results. The session file is found at `resume.exists`, or, for an agent whose
+`resume.find` reads a store of `jsonl-header` files, as the file whose first line names the session.
+A field path may name a place in a list by its number (`content_item_kinds.0`). Claude Code's mapping:
 
 ```yaml
 session:

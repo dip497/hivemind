@@ -208,7 +208,8 @@ export function isGenericRuntime(bin: string): boolean {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const SESSION_ROOT_RE = /^[{}\w./@+-]{1,200}$/;
-const DOT_PATH_RE = /^[A-Za-z_][\w]*(\.[A-Za-z_][\w]*){0,5}$/;
+/** `a.b.c`; a part may be a number, a place in a list (`kinds.0`). */
+const DOT_PATH_RE = /^[A-Za-z_]\w*(\.(?:[A-Za-z_]\w*|\d{1,3})){0,5}$/;
 
 /** A session store is a place on disk this app will read to find the session to resume.
  *  Anyone may declare one; a plugin's must live under the user's home directory, and the
@@ -576,7 +577,10 @@ function validateSession(raw: unknown): AgentSession {
     out.list = list;
   }
   if (m.transcript !== undefined) {
-    req(isObj(m.resume) && typeof (m.resume as Record<string, unknown>).exists === "string", "session.transcript needs session.resume.exists: where the session file is");
+    const resume = isObj(m.resume) ? (m.resume as Record<string, unknown>) : {};
+    const find = isObj(resume.find) ? (resume.find as Record<string, unknown>) : {};
+    req(typeof resume.exists === "string" || (find.strategy === "jsonl-header" && typeof find.idPath === "string"),
+      "session.transcript needs where the session file is: session.resume.exists, or a session.resume.find with strategy jsonl-header and idPath");
     out.transcript = validateTranscript(m.transcript);
   }
   if (m.resume === undefined) return out;
