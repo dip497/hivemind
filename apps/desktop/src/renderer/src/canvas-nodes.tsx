@@ -27,7 +27,7 @@ import { Button } from "./components/ui/button";
 import { clampAnchor } from "./pin-anchor";
 import { inEditable } from "./dom-focus";
 import { IS_MAC } from "./shortcut";
-import { wheelPan, wheelZoom } from "./canvas-wheel";
+import { panKeyHeld, wheelPan, wheelZoom } from "./canvas-wheel";
 import { FrameNode, type FrameNodeData } from "./FrameNode";
 import { TileSlot } from "./workspace/tile-host";
 import { tilePlugin, tileSurfaces, useTilesVersion } from "./tiles";
@@ -414,6 +414,18 @@ if (typeof window !== "undefined") {
   window.addEventListener("keydown", (e) => { if (e.code === "Space" && !inEditable(e.target)) spaceHeld = true; }, { capture: true });
   window.addEventListener("keyup", (e) => { if (e.code === "Space") spaceHeld = false; }, { capture: true });
   window.addEventListener("blur", () => { spaceHeld = false; });
+  // Linux pastes the selected text when the middle button is released; a middle drag pans, so the
+  // paste that ends one is cancelled. A middle click still pastes.
+  let middleFrom: { x: number; y: number } | null = null;
+  let middleDragged = false;
+  window.addEventListener("pointerdown", (e) => { if (e.button === 1) middleFrom = { x: e.clientX, y: e.clientY }; }, { capture: true });
+  window.addEventListener("pointerup", (e) => {
+    if (e.button !== 1 || !middleFrom) return;
+    middleDragged = Math.hypot(e.clientX - middleFrom.x, e.clientY - middleFrom.y) > 4;
+    middleFrom = null;
+    if (middleDragged) setTimeout(() => { middleDragged = false; });
+  }, { capture: true });
+  window.addEventListener("paste", (e) => { if (middleDragged) { e.preventDefault(); e.stopImmediatePropagation(); middleDragged = false; } }, { capture: true });
 }
 
 // A tile's wheel and drag, by the canvas's rules: a tile that is not selected is part of the canvas,
@@ -445,9 +457,10 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
 
     // A tile (a node) takes the pointer, so react-flow's pane pan never starts over one: drive it here.
     // Middle drag pans anywhere (Linux sends a three-finger drag as the middle button), Space+left drag
-    // pans anywhere, right drag pans over a tile that is not selected (a selected one keeps its menu).
+    // pans anywhere, Ctrl/⌘+left drag pans over a tile that is not selected (a selected one keeps Ctrl+click
+    // for its links), right drag pans over a tile that is not selected (a selected one keeps its menu).
     let panning = false;
-    let lastX = 0, lastY = 0;
+    let lastX = 0, lastY = 0, fromX = 0, fromY = 0;
     const onMove = (ev: PointerEvent) => {
       if (!panning) return;
       const { x, y, zoom } = getViewport();
@@ -458,14 +471,20 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
       if (!panning) return;
       panning = false;
       try { el.releasePointerCapture(ev.pointerId); } catch { /* already released */ }
+      // The click that ends a pan is not a click on the tile: it would select it and move the camera back.
+      if (Math.hypot(ev.clientX - fromX, ev.clientY - fromY) > 4) {
+        const swallow = (c: MouseEvent) => { c.stopPropagation(); c.preventDefault(); };
+        window.addEventListener("click", swallow, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+      }
     };
     const onDown = (ev: PointerEvent) => {
-      const pans = ev.button === 1 || (ev.button === 0 && spaceHeld) || (ev.button === 2 && !selected);
+      const pans = ev.button === 1 || (ev.button === 0 && (spaceHeld || (panKeyHeld(ev) && !selected))) || (ev.button === 2 && !selected);
       if (!pans) return;
       ev.preventDefault();
       ev.stopPropagation();
       panning = true;
-      lastX = ev.clientX; lastY = ev.clientY;
+      lastX = fromX = ev.clientX; lastY = fromY = ev.clientY;
       try { el.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
     };
     el.addEventListener("pointerdown", onDown, { capture: true });
