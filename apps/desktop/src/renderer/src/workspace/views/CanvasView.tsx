@@ -14,8 +14,6 @@
 import { isRemote } from "@hivemind/core/remote-uri";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  Background,
-  BackgroundVariant,
   MiniMap,
   Panel,
   ReactFlow,
@@ -42,7 +40,8 @@ import { snapViewportCrisp, CameraMoves, FocusMode, FocusOnTile, PanMomentum, Vi
 import { buildBaseNodes, reuseNodes } from "../../canvas-node-build";
 import type { WorkspaceViewPlugin, WorkspaceViewProps } from "../workspace-view";
 import { useCanvasRuntime } from "./canvas-runtime";
-import { MAX_ZOOM, MIN_ZOOM, WHEEL_PAN_SPEED } from "../../canvas-wheel";
+import { MAX_ZOOM, MIN_ZOOM, PAN_KEYS, WHEEL_PAN_SPEED } from "../../canvas-wheel";
+import { CanvasDots } from "../../canvas-dots";
 import { tileKind, useTilesVersion } from "../../tiles";
 import { agentById, useAgents } from "../../agents";
 import { notReady, useAgentPresence } from "../../agent-plugins";
@@ -475,13 +474,24 @@ export function CanvasView({ model, commands }: WorkspaceViewProps) {
         focusTileRef.current(id, { exact: true });
       }
     };
+    // Double-clicking a tile's title bar zooms the canvas to that tile.
+    const onDoubleClick = (e: MouseEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!t?.closest(".tile-drag-handle") || t.closest("input, textarea, select, [contenteditable]")) return;
+      const node = t.closest(".react-flow__node") as HTMLElement | null;
+      const id = node?.getAttribute("data-id");
+      if (!node || !id || node.classList.contains("react-flow__node-frame")) return;
+      focusTileRef.current(id);
+    };
     const onContextMenu = (e: Event) => e.preventDefault();
     wrap.addEventListener("pointerdown", onDown, { capture: true, passive: true });
     wrap.addEventListener("click", onClick);
+    wrap.addEventListener("dblclick", onDoubleClick);
     wrap.addEventListener("contextmenu", onContextMenu);
     return () => {
       wrap.removeEventListener("pointerdown", onDown, { capture: true });
       wrap.removeEventListener("click", onClick);
+      wrap.removeEventListener("dblclick", onDoubleClick);
       wrap.removeEventListener("contextmenu", onContextMenu);
     };
   }, [rt.selectedTileIdsRef, rt.markSeen, bumpSnap]);
@@ -580,9 +590,8 @@ export function CanvasView({ model, commands }: WorkspaceViewProps) {
           maxZoom={MAX_ZOOM}
           panOnScroll
           panOnScrollSpeed={WHEEL_PAN_SPEED}
-          // Excalidraw/Figma model: hold Space to pan with left-drag; plain
-          // left-drag does rubber-band selection.
-          panActivationKeyCode="Space"
+          // Hold Space, or Ctrl (⌘ on a Mac), to pan with left-drag; plain left-drag selects.
+          panActivationKeyCode={PAN_KEYS}
           selectionOnDrag
           panOnDrag={PAN_ON_DRAG}
           zoomOnPinch
@@ -622,7 +631,7 @@ export function CanvasView({ model, commands }: WorkspaceViewProps) {
           nodesFocusable={false}
           proOptions={PRO_OPTIONS}
         >
-          <Background variant={BackgroundVariant.Dots} gap={22} size={1.5} color="var(--color-grid-dot)" />
+          <CanvasDots gap={22} size={1.5} />
           <FocusOnTile req={focusReq} />
           <FocusMode req={focusModeReq} />
           <PanMomentum req={momentumReq} activeRef={inMomentumRef} onSettle={bumpSnap} />

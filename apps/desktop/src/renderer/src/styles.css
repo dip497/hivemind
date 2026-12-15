@@ -692,6 +692,13 @@ a {
    Canvas.tsx — only the one tile being grabbed, cleared on pointerup. See
    https://developer.mozilla.org/en-US/docs/Web/CSS/will-change#via_a_script */
 
+/* While the camera moves, everything on the canvas (frames, tiles, widgets, arrows) is one GPU layer
+   that slides over the wallpaper, so a pan frame repaints nothing. At rest the layer goes, and text
+   is drawn sharp again at the final position and zoom. */
+.canvas-moving .react-flow__viewport {
+  will-change: transform;
+}
+
 /* While the canvas pans or zooms, heavy tiles stop taking the pointer, so a wheel pan keeps
    panning when a terminal slides under the cursor. Paint is left alone: changing it re-rasters every tile. */
 .canvas-moving .react-flow__node-terminal,
@@ -985,6 +992,17 @@ html.glass-on [data-windows-view] {
 html.wallpaper-on .react-flow,
 html.wallpaper-on [data-windows-view] {
   background-color: transparent !important;
+}
+/* The dot grid (canvas-dots.tsx): one GPU layer, bigger than the pane by two gaps at the largest zoom,
+   slid by the pan. */
+.canvas-dots {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% + 128px);
+  height: calc(100% + 128px);
+  will-change: transform;
+  background-image: radial-gradient(circle, var(--color-grid-dot) var(--dot-radius, 0.75px), transparent calc(var(--dot-radius, 0.75px) + 0.5px));
 }
 html.wallpaper-on .react-flow__background {
   display: none !important;

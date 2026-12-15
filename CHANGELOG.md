@@ -9,6 +9,9 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Fixed: panning and zooming the canvas no longer repaints the window every frame: the canvas and the dot grid move as layers on the graphics card, so a pan stays smooth on a busy computer.
+- Fixed: on Linux, a three-finger or middle-button drag that pans the canvas no longer pastes your selected text into the terminal when you let go. A drag that pans over a tile no longer selects the tile and jumps the camera back to it.
+- Added: hold Ctrl (⌘ on a Mac) and drag to pan the canvas, as with Space. Double-click a tile's title bar to zoom to that tile; rename a terminal with the pencil beside its name.
 - Fixed: the mouse wheel scrolls a full-screen program in a terminal, such as Claude Code or vim, as far per turn as it scrolls the terminal's own history. It moved one line per wheel event.
 - Added: the canvas answers the design-tool camera keys: Shift+1 zooms to fit everything, Shift+2 to the selected tile, Shift+0 to 100%. The arrow keys move the selected tile or widget one grid step, ten with Shift. Esc no longer zooms out once nothing is selected.
 - Fixed: scrolling or a two-finger swipe over a tile you have not clicked pans the canvas instead of doing nothing, Space+drag pans over tiles, and pinch zoom over a tile is as smooth as over the empty canvas. A two-finger swipe moves the canvas as far as your fingers move, twice as far as before.

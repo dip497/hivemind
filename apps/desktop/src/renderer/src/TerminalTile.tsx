@@ -1406,17 +1406,9 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
           />
         ) : (
           <>
-            <button
-              onDoubleClick={() => { setDraft(given ?? name ?? "Terminal"); setEditing(true); }}
-              // No `nodrag` here: it would force drag-suppression on the WHOLE
-              // width the name occupies (most of the header) — which is exactly
-              // where users grab the tile to drag. xyflow's drag has a movement
-              // threshold so a stationary click still fires onDoubleClick reliably.
-              className="font-semibold text-[var(--color-fg)] cursor-text"
-              title="Double-click to rename"
-            >
+            <span className="font-semibold text-[var(--color-fg)]">
               {name?.trim() || "Terminal"}
-            </button>
+            </span>
             {/* Pencil icon = "this name is editable". `nodrag` so the icon's
                 single-click enters edit mode without arming xyflow's drag. */}
             <Button
