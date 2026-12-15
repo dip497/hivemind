@@ -2,7 +2,7 @@
  *  (react-flow, given `WHEEL_PAN_SPEED`) and every tile use these, so the canvas moves the same
  *  wherever the pointer is. */
 
-export const WHEEL_PAN_SPEED = 0.5;
+export const WHEEL_PAN_SPEED = 1;
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 2.5;
 
