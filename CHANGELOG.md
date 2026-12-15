@@ -9,6 +9,7 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Fixed: the mouse wheel scrolls a full-screen program in a terminal, such as Claude Code or vim, as far per turn as it scrolls the terminal's own history. It moved one line per wheel event.
 ## [2026.11.3] — 2026-11-19
 
 - Added: view protocol 1.19: a view with the new permission `workspace:code` finds a frame's files and lines with fff (`hm.code.findFiles`, `hm.code.grep`, a page at a time) and opens a file in the frame's editor at a line (`hm.code.open`). An older app refuses to install a view that asks for it.

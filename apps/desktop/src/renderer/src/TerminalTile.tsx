@@ -13,6 +13,7 @@ import { answerThemeNotify, colorFgBg, isDarkBackground, ThemeNotify } from "./t
 import { COPY_AFTER_INPUT_MS, pastedPhoto, takeClipboardWrites } from "./terminal-clipboard";
 import { toast } from "sonner";
 import { patchTerminalMouseWithRetry } from "./terminal-mouse-patch";
+import { attachProgramWheel } from "./terminal-wheel";
 import { wantsDomRenderer } from "./terminal-renderer-policy";
 import { registerWebglSlotClient, unregisterWebglSlotClient, reconcileWebglSlots } from "./webgl-slots";
 import { useTileFont, FontScaleControl } from "./tile-font";
@@ -504,6 +505,7 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
     // Make selection zoom-aware so it works at ANY canvas zoom (not just 100%) —
     // lets focus fit a terminal to the screen without breaking drag-select.
     const cancelMousePatch = patchTerminalMouseWithRetry(term);
+    attachProgramWheel(term);
 
     // ── WebGL renderer follows ATTENTION (see webgl-slots.ts) ────────────────
     // Browsers cap WebGL contexts (~16) and we keep every terminal mounted, so we
