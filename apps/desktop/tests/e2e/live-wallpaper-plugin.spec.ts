@@ -91,7 +91,7 @@ const openWater = (margin: number) => page.evaluate((m) => {
 
 /** Zoomed out, so there is water between the tiles. */
 async function zoomOut(): Promise<void> {
-  await page.locator('button[title="Fit to view (Esc)"]').click();
+  await page.locator('button[title^="Fit to view"]').click();
   await page.mouse.move(800, 450);
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 120);
 }

@@ -59,7 +59,7 @@ async function theTab(): Promise<{ tab: Page; there: Locator }> {
   const tab = await context.newPage();
   await tab.goto(link);
   await tab.waitForSelector(".react-flow", { timeout: 30_000 });
-  await tab.getByRole("button", { name: "Fit to view (Esc)" }).click();
+  await tab.getByRole("button", { name: /^Fit to view/ }).click();
   const there = tab.locator(".react-flow__node-terminal").first();
   // Selected first: an unselected tile lets no click through to its terminal.
   await there.click();
