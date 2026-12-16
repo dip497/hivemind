@@ -37,7 +37,8 @@ import { NotificationPrefs } from "./settings-notifications";
 import { useSounds } from "./sounds/use-sounds";
 import { tellRecentFolders } from "./recent-folders";
 import { chooseFolder, FolderPathDialog } from "./choose-folder";
-import { runShortcut } from "./shortcut";
+import { IS_MAC, runShortcut } from "./shortcut";
+import { installMacEdit } from "./mac-edit";
 import { StatusAnnouncer } from "./workspace/StatusAnnouncer";
 import type { MakeKind } from "./plugins/MakePlugin";
 const SettingsPages = preloadable(() => import("./settings-panels").then((m) => m.default));
@@ -323,6 +324,7 @@ export function App() {
 
   // The keys main took before the page (they work from inside a terminal) run here as actions.
   useEffect(() => window.hive?.onMenuShortcut?.((action) => { runShortcut(action); }), []);
+  useEffect(() => (IS_MAC ? installMacEdit() : undefined), []);
 
   if (isLoading) {
     return <Loading className="h-screen" label="Opening the workspace" />;

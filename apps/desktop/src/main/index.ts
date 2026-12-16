@@ -14,6 +14,7 @@ import { installServicesIpc, startServices, stopServices } from "./services.js";
 import { listToolPackages } from "@hivemind/core/tool-packages";
 import { actionsFor } from "../shared/keymap.js";
 import { askToQuit, installQuitIpc, stopEverything, stopsEverything } from "./quit.js";
+import { macMenu } from "./mac-menu.js";
 import { recoverOnProcessLoss } from "./recover";
 import desktopPkg from "../../package.json" with { type: "json" };
 import { migrateOnStart, takeMigrationNotices } from "./migrations.js";
@@ -275,10 +276,9 @@ function appPageUrl(): string {
 }
 
 async function createWindow(target: string | null = cliLaunchTarget): Promise<void> {
-  // Remove the native File/Edit/View/Window/Help menu entirely (autoHideMenuBar
-  // only hides it until Alt; this kills it outright). No app actions live there
-  // — everything is in the in-app toolbar and the keymap (shared/keymap.ts).
-  Menu.setApplicationMenu(null);
+  // No menu in the window: every action is in the toolbar and the keymap (shared/keymap.ts). A Mac
+  // keeps a menu bar, the one way ⌘C and ⌘V reach the page.
+  Menu.setApplicationMenu(process.platform === "darwin" ? macMenu((w) => void askToQuit(w)) : null);
   const state = await loadWinState();
   const devUrl = process.env["ELECTRON_RENDERER_URL"];
   const appPage = appPageUrl();

@@ -62,6 +62,9 @@ const DOES = {
   "font-bigger": "Bigger text",
   "font-smaller": "Smaller text",
   "font-reset": "Text back to its size",
+  "line-start": "To the start of the line",
+  "line-end": "To the end of the line",
+  "line-delete": "Delete to the start of the line",
 } as const;
 
 export type Action = Exclude<keyof typeof DOES, "tile"> | `tile:${number}`;
@@ -149,6 +152,10 @@ export const KEYMAP: readonly Binding[] = [
   { keys: "mod++", where: "terminal", action: "font-bigger" },
   { keys: "mod+-", where: "terminal", action: "font-smaller" },
   { keys: "mod+0", where: "terminal", action: "font-reset" },
+  // A Mac terminal's line keys; elsewhere the Super key is the system's.
+  { keys: "meta+arrowleft", where: "terminal", action: "line-start" },
+  { keys: "meta+arrowright", where: "terminal", action: "line-end" },
+  { keys: "meta+backspace", where: "terminal", action: "line-delete" },
 ];
 
 /** Each row's chord, read once as the app starts: a row that does not read stops it there. */
