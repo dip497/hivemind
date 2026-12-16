@@ -920,17 +920,6 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
         e.preventDefault();
         return false;
       }
-      // A Mac terminal's line keys: ⌘← and ⌘→ to the line's start and end, ⌘⌫ deletes to its start,
-      // ⌥⌫ the word before the cursor.
-      if (IS_MAC && !e.ctrlKey && !e.shiftKey) {
-        const line = e.metaKey && !e.altKey ? { ArrowLeft: "\x01", ArrowRight: "\x05", Backspace: "\x15" }[e.key]
-          : e.altKey && !e.metaKey && e.key === "Backspace" ? "\x17" : undefined;
-        if (line) {
-          term.input(line, true);
-          e.preventDefault();
-          return false;
-        }
-      }
       // On a Mac a ⌘ chord is the system's (paste, select all), as in any Mac terminal: never sent to
       // the program, which under the kitty protocol would be told ⌘V instead of being given the paste.
       if (IS_MAC && e.metaKey && !e.ctrlKey) return false;
@@ -963,6 +952,10 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
         case "font-reset": font.reset(); return true;
         // The slot bar of the view this terminal is docked in undocks it (slot-chrome.tsx).
         case "undock": return runShortcut("undock");
+        // As a shell's line editor reads them: ^A, ^E, ^U.
+        case "line-start": term.input("\x01", true); return true;
+        case "line-end": term.input("\x05", true); return true;
+        case "line-delete": term.input("\x15", true); return true;
         default: return false;
       }
     }

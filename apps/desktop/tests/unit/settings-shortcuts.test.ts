@@ -166,9 +166,15 @@ test("a hint names the key held with this platform's own modifier, and it runs t
   assert.equal(labelsOf("toggle-layers", "mac")[0], "⌘B");
   assert.deepEqual(labelsOf("toggle-layers", "linux"), ["Ctrl+B"]);
   assert.deepEqual(labelsOf("toggle-layers", "windows"), ["Ctrl+B"]);
+  // A Mac's own keys (⌘← in a terminal) have none elsewhere, where Super is the system's.
+  for (const action of new Set(KEYMAP.map((b) => b.action))) {
+    assert.ok((["mac", "linux", "windows"] as const).some((os) => labelsOf(action, os).length), `${action} has a key somewhere`);
+  }
   for (const os of ["mac", "linux", "windows"] as const) {
     for (const action of new Set(KEYMAP.map((b) => b.action))) {
-      const runs = pressesOf(labelsOf(action, os)[0]!, os).some((p) => (["anywhere", "canvas", "terminal"] as const).some((w) => actionsFor(p, w, os === "mac").includes(action)));
+      const hint = labelsOf(action, os)[0];
+      if (!hint) continue;
+      const runs = pressesOf(hint, os).some((p) => (["anywhere", "canvas", "terminal"] as const).some((w) => actionsFor(p, w, os === "mac").includes(action)));
       assert.ok(runs, `the hint for ${action} on ${os} runs it`);
     }
   }
