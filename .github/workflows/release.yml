@@ -808,10 +808,12 @@ jobs:
             throw "no \\\\.\pipe\hivemind-* appeared within 60s (app: $code)"
           }
 
-      - name: "Smoke: hook commands render and run through cmd.exe"
-        # The hooks wiring renders a PowerShell -EncodedCommand on win32; driven through
-        # cmd.exe exactly as an agent's own shell would, this proves the encoded script,
-        # the env vars and the stdin hand-off all reach the hook process.
+      - name: "Smoke: hook commands render and run through cmd, PowerShell and Git Bash"
+        # On win32 a hook is a .cmd launcher in the agent's folder, its path the whole command line,
+        # so no PowerShell starts (endpoint security blocks one launched with an encoded script).
+        # Run as each shell an agent hands it to, this proves the launcher waits for the app, and
+        # that its variables and stdin reach the hook. The PowerShell form, kept where a launcher
+        # cannot be written, still runs through cmd.exe.
         shell: pwsh
         run: |
           bun build packages/hive-agents/src/hooks.ts --outfile "$env:RUNNER_TEMP/hooks.cjs" --format=cjs --target=node
@@ -825,16 +827,20 @@ jobs:
           '@
           Set-Content -Path "$env:RUNNER_TEMP\hook-smoke.cjs" -Value $hook -Encoding UTF8
           $js = @'
+          const fs = require("fs");
+          const path = require("path");
           const { hookCommand } = require(process.env.HOOKS_CJS);
-          const env = { ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}) };
-          const cmd = hookCommand({ path: process.env.HOOK_SCRIPT }, {
-            tileId: "tile-smoke", cwd: process.env.RUNNER_TEMP, args: [], env, phase: "spawn", platform: "win32",
-            paths: {
-              private: process.env.RUNNER_TEMP, execPath: process.execPath, hooks: {},
-              tileSessionsDir: process.env.RUNNER_TEMP, home: process.env.RUNNER_TEMP,
-            },
-          });
-          console.log(cmd);
+          const dir = path.join(process.env.RUNNER_TEMP, "agent");
+          fs.mkdirSync(dir, { recursive: true });
+          const req = {
+            tileId: "tile-smoke", cwd: process.env.RUNNER_TEMP, args: [], env: { ...process.env }, phase: "spawn", platform: "win32",
+            paths: { private: dir, execPath: process.execPath, hooks: {}, tileSessionsDir: dir, home: dir },
+          };
+          const files = {};
+          const launcher = hookCommand({ path: process.env.HOOK_SCRIPT }, req, undefined, files);
+          for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), body);
+          const encoded = hookCommand({ path: process.env.HOOK_SCRIPT }, req);
+          console.log(JSON.stringify({ launcher, encoded, files: Object.keys(files) }));
           '@
           Set-Content -Path "$env:RUNNER_TEMP\render-smoke.js" -Value $js -Encoding UTF8
           $electron = Get-ChildItem desktop-deploy/dist-electron -Recurse -Filter hivemind.exe | Select-Object -First 1
@@ -848,29 +854,40 @@ jobs:
           Get-Content "$env:RUNNER_TEMP\render-out.txt"; Get-Content "$env:RUNNER_TEMP\render-err.txt"
           Remove-Item Env:\ELECTRON_RUN_AS_NODE
           if ($p.ExitCode -ne 0) { throw "rendering the hook command failed" }
-          $cmd = (Get-Content "$env:RUNNER_TEMP\render-out.txt" -Raw).Trim()
-          if ($cmd -notmatch '-EncodedCommand [A-Za-z0-9+/=]+$') { throw "not an encoded hook command: $cmd" }
-          if ($cmd -match '["''$]') { throw "hook command carries quoting metacharacters" }
-          if ($cmd -match '\\') { throw "hook command carries a backslash" }
+          $r = Get-Content "$env:RUNNER_TEMP\render-out.txt" -Raw | ConvertFrom-Json
+          if ($r.files.Count -ne 1) { throw "expected one launcher file, got: $($r.files -join ', ')" }
+          if ($r.launcher -notmatch '^[A-Za-z]:/[\w./-]+\.cmd$') { throw "not a bare launcher path: $($r.launcher)" }
+          if ($r.encoded -notmatch '-EncodedCommand [A-Za-z0-9+/=]+$') { throw "not an encoded hook command: $($r.encoded)" }
+          Get-Content (Join-Path "$env:RUNNER_TEMP\agent" $r.files[0])
 
-          Remove-Item "$env:RUNNER_TEMP\hook-out.json" -ErrorAction SilentlyContinue
-          $psi = New-Object System.Diagnostics.ProcessStartInfo
-          $psi.FileName = $env:ComSpec
-          $psi.Arguments = "/c $cmd"
-          $psi.UseShellExecute = $false
-          $psi.RedirectStandardInput = $true
-          $psi.RedirectStandardOutput = $true
-          $psi.RedirectStandardError = $true
-          $c = [System.Diagnostics.Process]::Start($psi)
-          $c.StandardInput.Write('{"ok":1}')
-          $c.StandardInput.Close()
-          $null = $c.StandardOutput.ReadToEndAsync(); $null = $c.StandardError.ReadToEndAsync()
-          if (-not $c.WaitForExit(60000)) { throw "hook command timed out" }
-          if ($c.ExitCode -ne 0) { throw "hook command exited $($c.ExitCode)" }
-          $got = Get-Content "$env:RUNNER_TEMP\hook-out.json" -Raw | ConvertFrom-Json
-          if ($got.env -ne 'tile-smoke') { throw "HIVEMIND_TILE did not reach the hook: '$($got.env)'" }
-          if ($got.stdin -ne '{"ok":1}') { throw "stdin did not reach the hook: '$($got.stdin)'" }
-          Write-Host "hook saw HIVEMIND_TILE=$($got.env) and stdin=$($got.stdin)"
+          function Invoke-Hook([string]$label, [string]$file, [string]$arguments) {
+            Remove-Item "$env:RUNNER_TEMP\hook-out.json" -ErrorAction SilentlyContinue
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $file
+            $psi.Arguments = $arguments
+            $psi.UseShellExecute = $false
+            $psi.RedirectStandardInput = $true
+            $psi.RedirectStandardOutput = $true
+            $psi.RedirectStandardError = $true
+            $c = [System.Diagnostics.Process]::Start($psi)
+            $c.StandardInput.Write('{"ok":1}')
+            $c.StandardInput.Close()
+            $out = $c.StandardOutput.ReadToEndAsync(); $err = $c.StandardError.ReadToEndAsync()
+            if (-not $c.WaitForExit(60000)) { throw "${label}: hook command timed out" }
+            if ($c.ExitCode -ne 0) { throw "${label}: hook command exited $($c.ExitCode): $($out.Result) $($err.Result)" }
+            if (-not (Test-Path "$env:RUNNER_TEMP\hook-out.json")) { throw "${label}: the hook never ran, or the shell did not wait for it" }
+            $got = Get-Content "$env:RUNNER_TEMP\hook-out.json" -Raw | ConvertFrom-Json
+            if ($got.env -ne 'tile-smoke') { throw "${label}: HIVEMIND_TILE did not reach the hook: '$($got.env)'" }
+            if ($got.stdin -ne '{"ok":1}') { throw "${label}: stdin did not reach the hook: '$($got.stdin)'" }
+            Write-Host "${label}: hook saw HIVEMIND_TILE=$($got.env) and stdin=$($got.stdin)"
+          }
+          $winps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+          $bash = "$env:ProgramFiles\Git\bin\bash.exe"
+          if (-not (Test-Path $bash)) { throw "no Git Bash at $bash" }
+          Invoke-Hook "launcher via cmd" $env:ComSpec "/d /c $($r.launcher)"
+          Invoke-Hook "launcher via Windows PowerShell" $winps "-NoProfile -NonInteractive -Command $($r.launcher)"
+          Invoke-Hook "launcher via Git Bash" $bash "-c $($r.launcher)"
+          Invoke-Hook "PowerShell form via cmd" $env:ComSpec "/c $($r.encoded)"
 
       - name: Stage release artifacts
         shell: pwsh
