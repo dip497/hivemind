@@ -104,7 +104,8 @@ export class PageStreams {
    *  one, or are told the page is gone. */
   async moved(tileId: string): Promise<void> {
     const w = this.watches.get(tileId);
-    const guest = this.pageOf(tileId);
+    const open = this.pageOf(tileId);
+    const guest = open && !open.isDestroyed() ? open : null;
     if (!w || guest === w.guest) return;
     w.stop();
     this.watches.delete(tileId);
@@ -171,6 +172,7 @@ export class PageStreams {
     const w: Watch = { guest, viewers: new Map(), latest: null, viewport: null, nudge: () => {}, stop: () => {} };
     let size = "";
     const show = (data: string) => {
+      if (guest.isDestroyed()) return;
       const history = guest.navigationHistory;
       w.latest = { data, url: guest.getURL(), title: guest.getTitle(), canBack: history.canGoBack(), canForward: history.canGoForward() };
       for (const viewer of w.viewers.keys()) this.offer(tileId, w, viewer);
@@ -189,7 +191,7 @@ export class PageStreams {
       }, 250);
     };
     const onMessage = (_e: unknown, method: string, params: { data: string; sessionId: number; metadata: { deviceWidth: number; deviceHeight: number } }) => {
-      if (method !== "Page.screencastFrame") return;
+      if (method !== "Page.screencastFrame" || guest.isDestroyed()) return;
       void guest.debugger.sendCommand("Page.screencastFrameAck", { sessionId: params.sessionId }).catch(() => {});
       const now = `${params.metadata.deviceWidth}x${params.metadata.deviceHeight}`;
       if (now !== size) { size = now; w.viewport = null; }
@@ -205,11 +207,15 @@ export class PageStreams {
     // The app window keeps the page drawn while it is watched, even scrolled out of its view.
     const told = (watched: boolean) => { if (!guest.isDestroyed()) guest.hostWebContents?.send(WATCHED_EVENT, tileId, watched); };
     told(true);
+    // A page that closes takes its watch with it: what it still sends would reach a closed page.
+    guest.once("destroyed", () => { if (this.watches.get(tileId) === w) void this.moved(tileId); });
     w.stop = () => {
       told(false);
       clearTimeout(waiting);
-      guest.debugger.off("message", onMessage);
-      guest.off("did-stop-loading", w.nudge);
+      if (!guest.isDestroyed()) {
+        guest.debugger.off("message", onMessage);
+        guest.off("did-stop-loading", w.nudge);
+      }
       for (const s of states) win?.off(s as "show", tell);
       if (!guest.isDestroyed() && guest.debugger.isAttached()) void guest.debugger.sendCommand("Page.stopScreencast").catch(() => {});
     };

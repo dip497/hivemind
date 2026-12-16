@@ -1,4 +1,4 @@
-// PROBE: right-mouse drag must pan the canvas. Temporary diagnostic.
+// Dragging pans the canvas: right, middle and Ctrl (⌘) drag, on empty canvas and from a tile.
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
 import { execSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
@@ -66,4 +66,27 @@ test("right-drag STARTING ON A TILE pans (the realistic case)", async () => {
   const after = await transform();
   console.log("RIGHT-DRAG-OVER-TILE before:", before, " after:", after);
   expect(after, "right-drag over a tile should pan").not.toBe(before);
+});
+
+test("Ctrl+drag starting on a tile that is not selected pans, and leaves it unselected", async () => {
+  await page.locator(".react-flow__pane").click({ position: { x: 1200, y: 40 }, force: true });
+  await page.waitForTimeout(300);
+  const tile = page.locator(".react-flow__node-terminal").first();
+  const box = (await tile.boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const before = await transform();
+  await page.keyboard.down("Control");
+  await drag("left", [cx, cy], [cx + 150, cy + 100]);
+  await page.keyboard.up("Control");
+  expect(await transform(), "Ctrl+drag over a tile should pan").not.toBe(before);
+  await expect(tile).not.toHaveClass(/selected/);
+});
+
+test("Ctrl+drag on empty canvas pans", async () => {
+  const before = await transform();
+  await page.keyboard.down("Control");
+  await drag("left", [1200, 60], [1100, 120]);
+  await page.keyboard.up("Control");
+  expect(await transform(), "Ctrl+drag should change the viewport").not.toBe(before);
 });
