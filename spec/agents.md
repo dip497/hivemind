@@ -61,7 +61,8 @@ item who started it:
 - `background`: how many background tasks its last turn left running, as `status.md` counts them.
   Left out when there are none or its program stopped.
 - `conversation` is `true` when its manifest maps its session file's records (`session.transcript`)
-  and says where that file is (`session.resume.exists`), so `agent.conversation` can say what it and
+  and says where that file is (`session.resume.exists`, or a `session.resume.find` of
+  `jsonl-header` files), so `agent.conversation` can say what it and
   the person said to each other ("Conversation"); left out otherwise (0.4). The phone opens an agent
   without one in its terminal.
 - `session` (0.6) is the session it is in, as its agent last said: `agent.start`'s `resume` goes on

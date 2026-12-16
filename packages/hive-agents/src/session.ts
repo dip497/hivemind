@@ -205,6 +205,33 @@ export function sessionFile(pattern: string, id: string, home: string = homedir(
   return null;
 }
 
+/** The file the session `id` is kept in, where the manifest says sessions are: at
+ *  `session.resume.exists`, else in the store `session.resume.find` reads, one file per session
+ *  whose header names it. A file whose name holds the id is read first; null when none is found. */
+export function sessionFileOf(def: AgentProviderDef, id: string, home: string = homedir()): string | null {
+  const resume = def.session?.resume;
+  if (resume?.exists) return sessionFile(resume.exists, id, home);
+  const find = resume?.find;
+  if (find?.strategy !== "jsonl-header" || !find.idPath || !isSessionId(id)) return null;
+  const key = `${find.root}\0${home}\0${id}`;
+  const was = foundAt.get(key);
+  try { if (was && statSync(was).isFile()) return was; } catch { /* moved or gone: looked for again */ }
+  foundAt.delete(key);
+  const files = collectFiles(resolveRoot(find.root, home), find.ext ?? ".jsonl");
+  const named = files.filter((f) => basename(f.path).includes(id));
+  for (const f of [...named, ...files.filter((f) => !named.includes(f)).sort((a, b) => b.mtime - a.mtime).slice(0, MAX_READS)]) {
+    try {
+      const header = JSON.parse(firstLine(f.path)) as unknown;
+      if (find.require && Object.entries(find.require).some(([p, want]) => at(header, p) !== want)) continue;
+      if (at(header, find.idPath) !== id) continue;
+    } catch { continue; }
+    if (foundAt.size >= FOUND_MAX) foundAt.delete(foundAt.keys().next().value!);
+    foundAt.set(key, f.path);
+    return f.path;
+  }
+  return null;
+}
+
 /** Where each session's file was found, by its pattern filled in; the oldest forgotten first. */
 const foundAt = new Map<string, string>();
 const FOUND_MAX = 4096;

@@ -118,6 +118,9 @@ test("a mapping is refused as it is loaded unless every rule reads one thing it 
   ];
   for (const [transcript, why] of refused) expect(() => defFromManifest(withTranscript(transcript)), String(why)).toThrow(why);
   const { exists: _, ...resume } = claude().session.resume;
-  expect(() => defFromManifest({ ...claude(), session: { ...claude().session, resume } })).toThrow(/session.transcript needs session.resume.exists/);
+  expect(() => defFromManifest({ ...claude(), session: { ...claude().session, resume } })).toThrow(/session.transcript needs where the session file is/);
+  // A store that names each session in its file's first line says where it is too.
+  const find = { strategy: "jsonl-header", root: "{home}/.x", cwdPath: "cwd", idPath: "id" };
+  expect(defFromManifest({ ...claude(), session: { ...claude().session, resume: { ...resume, find } } }).session!.transcript).toBeDefined();
   expect(defFromManifest(withTranscript(undefined)).session!.transcript).toBeUndefined();
 });

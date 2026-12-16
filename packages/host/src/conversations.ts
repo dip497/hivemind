@@ -4,7 +4,7 @@
  * sent to that caller as it comes, and the next session's from its start once the agent begins
  * another (as Claude Code's `/clear` does), until the caller goes.
  */
-import { agentForCmd, readTrackedSession, sessionFile, sessionFor, sessionNamed, type AgentProviderDef, type AgentTranscript } from "@hivemind/agents/node";
+import { agentForCmd, readTrackedSession, sessionFileOf, sessionFor, sessionNamed, type AgentProviderDef, type AgentTranscript } from "@hivemind/agents/node";
 import { ApiError, text } from "@hivemind/workspace-api/protocol";
 import type { Connection, Domain } from "@hivemind/workspace-api/server";
 import { toBareId } from "@hivemind/workspace-api/tile-id";
@@ -26,7 +26,8 @@ type Kept = Transcript & { file: string };
 /** Whether an agent run as `def` keeps a conversation the phone can read: its manifest maps its
  *  transcript and says where its file is. */
 export function keepsConversation(def: AgentProviderDef | undefined): boolean {
-  return !!def?.session?.transcript && !!def.session.resume?.exists;
+  const resume = def?.session?.resume;
+  return !!def?.session?.transcript && (!!resume?.exists || (resume?.find?.strategy === "jsonl-header" && !!resume.find.idPath));
 }
 
 /** How often a followed agent is looked at for a session it began since: an agent with no hooks
@@ -48,11 +49,10 @@ export function transcriptOf(held: HeldBoard[], tile: string, tileSessionsDir: s
   const record = tileOn(held, bare)?.record as { cmd?: string; args?: string[] } | undefined;
   const def = agentForCmd(record?.cmd);
   if (!record || !def || !keepsConversation(def)) return null;
-  const exists = def.session!.resume!.exists!;
   const format = def.session!.transcript!;
   const spec = { cwd: runsIn(held, bare) ?? "", args: record.args ?? [] };
   const session = conversationOf(held, bare, tileSessionsDir) ?? sessionFor(def, spec);
-  return { session: session ?? "", file: session ? sessionFile(exists, session, home) : null, format };
+  return { session: session ?? "", file: session ? sessionFileOf(def, session, home) : null, format };
 }
 
 /** The conversation the agent of `tile`, among the boards `held`, is in: the one recorded for its
