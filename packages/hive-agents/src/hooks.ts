@@ -54,6 +54,44 @@ function pshq(s: string): string {
  *  a backslash would be eaten by the POSIX-style shells that can end up running this line. */
 const DEFAULT_SYSTEM_ROOT = "C:/Windows";
 
+/** A path every Windows shell runs as written, unquoted: Git Bash, PowerShell and cmd. */
+const PLAIN_WIN_PATH = /^[A-Za-z]:\/[\w./-]+$/;
+const ENV_NAME = /^[A-Za-z_]\w{0,63}$/;
+/** Profile folders a launcher names by variable, so a user name outside ASCII never has to be
+ *  spelled in the file, which cmd reads in the console's code page. Longest first. */
+const PROFILE_VARS = ["LOCALAPPDATA", "APPDATA", "USERPROFILE"];
+
+/** A hook on Windows as a `.cmd` launcher in the agent's own folder: it sets the variables and
+ *  starts the hook, and the command line is only its path. No PowerShell starts, which endpoint
+ *  security blocks when it is launched with an encoded script. Undefined when a value cannot be
+ *  written safely, and the caller keeps the PowerShell form. */
+function cmdLauncher(env: Record<string, string>, hook: HookScript, req: LaunchRequest): { name: string; body: string; path: string } | undefined {
+  const dir = req.paths.private.replace(/\\/g, "/").replace(/\/+$/, "");
+  const profiles = PROFILE_VARS.map((k) => [k, req.env[k]] as const)
+    .filter((e): e is readonly [string, string] => !!e[1])
+    .sort((a, b) => b[1].length - a[1].length);
+  const value = (v: string): string | undefined => {
+    let out = v.replace(/%/g, "%%");
+    const hit = profiles.find(([, p]) => out.toLowerCase().startsWith(p.toLowerCase()));
+    if (hit) out = `%${hit[0]}%${out.slice(hit[1].length)}`;
+    return /^[\x20-\x7e]*$/.test(out) && !out.includes('"') ? out : undefined;
+  };
+  const pairs: Array<[string, string]> = [...Object.entries(env), ...(hook.exec ? [] : [["ELECTRON_RUN_AS_NODE", "1"] as [string, string]])];
+  const lines = ["@echo off", "setlocal DisableDelayedExpansion"];
+  for (const [k, v] of pairs) {
+    const val = value(v);
+    if (!ENV_NAME.test(k) || val === undefined) return undefined;
+    lines.push(`set "${k}=${val}"`);
+  }
+  const run = [hook.exec ?? req.paths.execPath, hook.path, ...(hook.arg ? [hook.arg] : [])].map(value);
+  if (run.some((v) => v === undefined)) return undefined;
+  lines.push(run.map((v) => `"${v}"`).join(" "), "exit /b %ERRORLEVEL%", "");
+  const body = lines.join("\r\n");
+  const name = `hook-${createHash("sha256").update(body).digest("hex").slice(0, 16)}.cmd`;
+  const path = `${dir}/${name}`;
+  return PLAIN_WIN_PATH.test(path) ? { name, body, path } : undefined;
+}
+
 /** The command line for one of our hooks on Windows, where no POSIX shell stands in front
  *  of it. The script travels base64-encoded (UTF-16LE) so the rendered string is only a
  *  forward-slash path plus bare base64 — no quotes, `$` or backslashes — and survives any
@@ -108,9 +146,15 @@ export function stableHookEnv(def: AgentProviderDef, req: LaunchRequest): Record
 
 /** The command line the daemon runs for one of its own hooks, attributed to a tile. It starts
  *  with `env` so it runs the same whether the agent hands it to a shell or splits it into argv. */
-export function hookCommand(hook: HookScript, req: LaunchRequest, entry?: AgentHookEntry): string {
+export function hookCommand(hook: HookScript, req: LaunchRequest, entry?: AgentHookEntry, files?: Record<string, string>): string {
   const env = hookEnv(hook, req, entry);
-  if ((req.platform ?? process.platform) === "win32") return win32HookCommand(env, hook, req);
+  if ((req.platform ?? process.platform) === "win32") {
+    // A launcher only where the caller writes it into the agent's folder.
+    const launcher = files ? cmdLauncher(env, hook, req) : undefined;
+    if (!launcher) return win32HookCommand(env, hook, req);
+    files![launcher.name] = launcher.body;
+    return launcher.path;
+  }
   const parts = ["env", ...Object.entries(env).map(([k, v]) => `${k}=${shq(v)}`)];
   parts.push(...(hook.exec ? [shq(hook.exec)] : ["ELECTRON_RUN_AS_NODE=1", shq(req.paths.execPath)]), shq(hook.path));
   if (hook.arg) parts.push(shq(hook.arg));
@@ -148,6 +192,7 @@ function entryFor(
   entry: AgentHookEntry,
   hooks: AgentHooks,
   req: LaunchRequest,
+  files?: Record<string, string>,
 ): { body: Record<string, unknown>; matcher?: string } | undefined {
   if (entry.when === "supervised" && !req.supervise) return undefined;
   const name = entry.emit ? EVENT_HOOK : entry.hook ?? "";
@@ -155,16 +200,16 @@ function entryFor(
   if (!hook) return undefined; // the daemon does not have this script: the event is not wired
   const matcher = matcherFor(entry, req);
   const stable = hooks.stable && (req.platform ?? process.platform) !== "win32";
-  const values = { command: stable ? stableHookCommand(name, hook, entry) : hookCommand(hook, req, entry), timeout: entry.timeout, matcher };
+  const values = { command: stable ? stableHookCommand(name, hook, entry) : hookCommand(hook, req, entry, files), timeout: entry.timeout, matcher };
   return { body: fill(hooks.entry ?? DEFAULT_ENTRY, values), ...(matcher ? { matcher } : {}) };
 }
 
 /** The events object an agent's configuration carries, or undefined when none apply. */
-export function renderHookEvents(hooks: AgentHooks, req: LaunchRequest): Record<string, unknown[]> | undefined {
+export function renderHookEvents(hooks: AgentHooks, req: LaunchRequest, files?: Record<string, string>): Record<string, unknown[]> | undefined {
   const out: Record<string, unknown[]> = {};
   for (const [event, spec] of Object.entries(hooks.events)) {
     const declared = Array.isArray(spec) ? spec : [spec];
-    const entries = declared.map((e) => entryFor(e, hooks, req)).filter(Boolean) as Array<{ body: Record<string, unknown>; matcher?: string }>;
+    const entries = declared.map((e) => entryFor(e, hooks, req, files)).filter(Boolean) as Array<{ body: Record<string, unknown>; matcher?: string }>;
     if (!entries.length) continue;
     // Some agents want a plain list of commands; others wrap each one in a group that can
     // carry a matcher. The manifest says which — it is a property of that CLI, not of us.
@@ -220,11 +265,12 @@ function codexTrust(events: Record<string, unknown[]>): Record<string, { trusted
   return out;
 }
 
-/** The whole document, in the shape the agent's own configuration wants. */
-export function renderHookDocument(def: AgentProviderDef, req: LaunchRequest): string | undefined {
+/** The whole document, in the shape the agent's own configuration wants. On Windows its hooks'
+ *  launchers are put in `files`, to be written into the agent's folder beside it. */
+export function renderHookDocument(def: AgentProviderDef, req: LaunchRequest, files?: Record<string, string>): string | undefined {
   if (!def.hooks) return undefined;
   // Commands every tile shares carry no tile id; the tile is in the spawn environment.
-  const rendered = renderHookEvents(def.hooks, def.hooks.stable ? { ...req, tileId: "", supervise: undefined } : req);
+  const rendered = renderHookEvents(def.hooks, def.hooks.stable ? { ...req, tileId: "", supervise: undefined } : req, files);
   if (!rendered) return undefined;
   const events = def.hooks.trust === "codex" ? { ...rendered, state: codexTrust(rendered) } : rendered;
   const template = def.hooks.template ?? "{events}";

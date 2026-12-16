@@ -34,6 +34,7 @@ function resolve(
   def: AgentProviderDef,
   escape: Escape = ESCAPE_NONE,
   assetFile: (name: string) => string = (n) => n,
+  hookFiles?: Record<string, string>,
 ): string {
   const put = (value: string): string => escape(value);
   return text.replace(PLACEHOLDER, (whole, key: string) => {
@@ -43,13 +44,13 @@ function resolve(
     if (key.startsWith("hookCmd:")) {
       const name = key.slice(8);
       const hook = req.paths.hooks[name];
-      return hook ? put(hookCommand(hook, req)) : whole;
+      return hook ? put(hookCommand(hook, req, undefined, hookFiles)) : whole;
     }
     // A canonical event, for an agent whose hook configuration is a file of its own shape.
     if (key.startsWith("emit:")) {
       const event = key.slice(5);
       const hook = req.paths.hooks[EVENT_HOOK];
-      return hook && isAgentEventName(event) ? put(hookCommand(hook, req, { emit: event })) : whole;
+      return hook && isAgentEventName(event) ? put(hookCommand(hook, req, { emit: event }, hookFiles)) : whole;
     }
     if (key.startsWith("hook:")) { const h = req.paths.hooks[key.slice(5)]; return h ? put(h.path) : whole; }
     switch (key) {
@@ -113,17 +114,18 @@ export function manifestRuntime(
   if (!def.launch && !def.assets?.length && !def.session?.resume) return undefined;
   return {
     install: (paths: RuntimePaths): LaunchPlan => {
+      const launchers: Record<string, string> = {};
       if (def.home) {
         // The overlay is the same for every tile of this agent, so its hooks are written
         // once, attributed by the spawn environment rather than by name.
         const req: LaunchRequest = { tileId: "", cwd: "", args: [], env: {}, phase: "spawn", paths };
-        const doc = renderHookDocument(def, req);
+        const doc = renderHookDocument(def, req, launchers);
         const owned = doc && def.hooks?.file ? { [def.hooks.file]: doc } : {};
-        seedHome(def.home, paths.private, resolve(def.home.mirror, req, def), owned);
+        seedHome(def.home, paths.private, resolve(def.home.mirror, req, def, ESCAPE_NONE, undefined, launchers), owned);
       }
       // Only the assets that are the same for every tile. One that names a tile, a session
       // or a hook is rendered at launch instead.
-      const files: Record<string, string> = {};
+      const files: Record<string, string> = { ...launchers };
       for (const asset of def.assets ?? []) {
         const body = assetSource(asset.file);
         if (body !== undefined && !PLACEHOLDER.test(body)) files[asset.name] = body;
@@ -145,12 +147,14 @@ export function manifestRuntime(
         if (varies) perTile.set(asset.name, perTileName(asset.name, req.tileId));
       }
       const assetFile = (name: string): string => perTile.get(name) ?? name;
+      // Windows hook launchers, written beside whatever names them.
+      const launchers: Record<string, string> = {};
       const files: Record<string, string> = {};
       for (const asset of def.assets ?? []) {
         const actual = perTile.get(asset.name);
         if (!actual) continue;
         const body = assetSource(asset.file);
-        if (body !== undefined) files[actual] = resolve(body, req, def, escapeFor(asset.name), assetFile);
+        if (body !== undefined) files[actual] = resolve(body, req, def, escapeFor(asset.name), assetFile, launchers);
       }
       if (Object.keys(files).length) plan.files = files;
       const env: Record<string, string> = {};
@@ -158,20 +162,20 @@ export function manifestRuntime(
       if (def.home) env[def.home.env] = homePaths(def.home, req.paths.private).root;
       Object.assign(env, stableHookEnv(def, req));
       if (def.hooks || def.assets?.length) env[EVENT_ENV.keep] = keptFields();
-      for (const [k, v] of Object.entries(def.launch?.env ?? {})) env[k] = resolve(v, req, def, ESCAPE_NONE, assetFile);
+      for (const [k, v] of Object.entries(def.launch?.env ?? {})) env[k] = resolve(v, req, def, ESCAPE_NONE, assetFile, launchers);
       if (Object.keys(env).length) plan.env = env;
 
       // Arguments that name something inside the private home are only safe once it is
       // there; a seed that failed leaves the agent running plainly rather than erroring.
       const homeReady = !def.launch?.requiresHome || req.paths.homeReady === true;
       if (homeReady && def.launch?.subcommand) plan.subcommand = def.launch.subcommand;
-      const args = homeReady ? (def.launch?.args ?? []).map((t) => resolve(t, req, def, ESCAPE_NONE, assetFile)) : [];
+      const args = homeReady ? (def.launch?.args ?? []).map((t) => resolve(t, req, def, ESCAPE_NONE, assetFile, launchers)) : [];
       // An argument pointing at a file that was never written would name a path that does
       // not exist; better to launch without it than to hand the CLI a broken flag.
       if (args.length && !args.some((a, i) => a === (def.launch!.args![i]) && a.includes("{asset:"))) plan.args = args;
 
       // The hooks document: an argument the agent reads inline, or a file it is pointed at.
-      const doc = renderHookDocument(def, req);
+      const doc = renderHookDocument(def, req, launchers);
       if (doc && def.hooks?.arg) plan.argsBefore = [def.hooks.arg, doc];
       else if (doc && def.hooks?.file && !def.home) {
         plan.files = { ...plan.files, [perTileName(def.hooks.file, req.tileId)]: doc };
@@ -199,6 +203,7 @@ export function manifestRuntime(
           else plan.args = [...(plan.args ?? []), ...tokens];
         }
       }
+      if (Object.keys(launchers).length) plan.files = { ...plan.files, ...launchers };
       return plan;
     },
   };
