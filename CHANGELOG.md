@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+## [2026.12.0] — 2026-12-16
+
 - Fixed: on a Mac, ⌘V pastes and ⌘C copies in a Claude Code tile and in every text field, ⌘Z undoes typing in a field and still undoes on the canvas, ⌥ drag selects text in a program that reads the mouse, such as Claude Code, a terminal takes ⌘← ⌘→ and ⌘⌫ as a Mac terminal does, and the menu bar has Hide, Minimize and a Quit that asks first.
 - Fixed: Ctrl+click on an address a terminal shows opens it again; holding Ctrl to pan the canvas had taken the click. The Fit to view button's tip names Shift+1, which now fits the canvas, where it said Esc.
 - Fixed: closing a Browser tile while it was shown on another screen (the browser or phone page, or an agent watching it) could stop the app with "A JavaScript error occurred in the main process: Object has been destroyed".
@@ -2282,7 +2284,8 @@ World, and sandboxed community views), and the e2e/perf harnesses gate every cha
 - **install.sh** — single script for both fresh install and in-place upgrade. Downloads prebuilt binaries from GitHub Releases by default; `--dev` flag clones and builds from source.
 - **GitHub Actions** — `release.yml` (tag-driven build + publish on `v*.*.*`), `ci.yml` (typecheck + build + unit tests on every push / PR).
 
-[Unreleased]: https://github.com/dip497/hivemind/compare/v2026.11.3...HEAD
+[Unreleased]: https://github.com/dip497/hivemind/compare/v2026.12.0...HEAD
+[2026.12.0]: https://github.com/dip497/hivemind/releases/tag/v2026.12.0
 [2026.11.3]: https://github.com/dip497/hivemind/releases/tag/v2026.11.3
 [2026.11.2]: https://github.com/dip497/hivemind/releases/tag/v2026.11.2
 [2026.11.1]: https://github.com/dip497/hivemind/releases/tag/v2026.11.1
