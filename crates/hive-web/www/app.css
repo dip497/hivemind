@@ -302,7 +302,9 @@ button { cursor: pointer; }
 .md pre code { background: none; padding: 0; font: inherit; }
 .md .table { overflow-x: auto; }
 .md table { border-collapse: collapse; font-size: 14px; line-height: 20px; }
-.md th, .md td { border: 1px solid var(--line); padding: 4px 8px; text-align: start; vertical-align: top; }
+/* A word breaks only when it is longer than its column could be: `anywhere`, from the message, would
+   squeeze a wide table's columns to a few letters instead of scrolling it across. */
+.md th, .md td { border: 1px solid var(--line); padding: 4px 8px; text-align: start; vertical-align: top; overflow-wrap: break-word; }
 .md th { background: var(--panel); font-weight: 600; }
 /* A file the agent sent: its name, how much came, and what to do with it. */
 .sent-file { align-self: stretch; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--raised); border-radius: 14px; }

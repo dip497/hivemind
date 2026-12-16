@@ -9,6 +9,7 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Fixed: a wide table in an agent's chat on the browser page scrolls across instead of squeezing its columns until words split mid-letter.
 - Added: Codex and pi agents open on their chat in the browser and phone pages, as Claude does, once their updated agents are installed from HiveHub. An agent's manifest can find its session file through `session.resume.find`, and a field path can name a place in a list (`kinds.0`).
 - Fixed: panning and zooming the canvas no longer repaints the window every frame: the canvas and the dot grid move as layers on the graphics card, so a pan stays smooth on a busy computer.
 - Fixed: on Linux, a three-finger or middle-button drag that pans the canvas no longer pastes your selected text into the terminal when you let go. A drag that pans over a tile no longer selects the tile and jumps the camera back to it.
