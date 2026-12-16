@@ -42,10 +42,10 @@ export function ZoomIsland({ tileCount, onReset, minimapOn, onToggleMinimap, onF
         </IslandBtn>
       </div>
       <div className="hm-island flex items-center overflow-hidden">
-        <IslandBtn title="Fit to view (Esc)" onClick={() => fitView({ duration: 200, padding: 0.2 })}>
+        <IslandBtn title={`Fit to view (${actionKey("fit-all")})`} onClick={() => fitView({ duration: 200, padding: 0.2 })}>
           <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><path d="M2 5V2h3M9 2h3v3M12 9v3H9M5 12H2V9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/></svg>
         </IslandBtn>
-        <IslandBtn title="Focus selected (.)  ·  Esc to fit all" onClick={onFocus}>
+        <IslandBtn title={`Focus selected (.)  ·  ${actionKey("fit-all")} to fit all`} onClick={onFocus}>
           <svg width="13" height="13" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="2.2" stroke="currentColor" strokeWidth="1.3"/><path d="M7 1v1.6M7 11.4V13M1 7h1.6M11.4 7H13" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/></svg>
         </IslandBtn>
         <IslandBtn title="Reset tile layout for this project" onClick={onReset}>

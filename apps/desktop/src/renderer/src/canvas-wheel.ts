@@ -5,8 +5,7 @@
 import { IS_MAC } from "./shortcut";
 
 export const WHEEL_PAN_SPEED = 1;
-/** Held with a left drag, these pan the canvas: Space, or Ctrl (⌘ on a Mac, where Ctrl+click is a right click). */
-export const PAN_KEYS = ["Space", IS_MAC ? "Meta" : "Control"];
+/** Held with a left drag, pans the canvas, as Space does: Ctrl, or ⌘ on a Mac, where Ctrl+click is a right click. */
 export const panKeyHeld = (e: Pick<MouseEvent, "ctrlKey" | "metaKey">) => (IS_MAC ? e.metaKey : e.ctrlKey);
 export const MIN_ZOOM = 0.1;
 export const MAX_ZOOM = 2.5;

@@ -457,19 +457,33 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
 
     // A tile (a node) takes the pointer, so react-flow's pane pan never starts over one: drive it here.
     // Middle drag pans anywhere (Linux sends a three-finger drag as the middle button), Space+left drag
-    // pans anywhere, Ctrl/⌘+left drag pans over a tile that is not selected (a selected one keeps Ctrl+click
-    // for its links), right drag pans over a tile that is not selected (a selected one keeps its menu).
+    // pans anywhere, Ctrl/⌘+left drag pans over a tile that is not selected once it moves (a Ctrl+click
+    // that does not move is the tile's, for its links), right drag pans over a tile that is not selected
+    // (a selected one keeps its menu).
     let panning = false;
     let lastX = 0, lastY = 0, fromX = 0, fromY = 0;
+    let armed: { id: number; x: number; y: number } | null = null;
+    // Once a pan starts the tile's own drag (a terminal's text selection) gets no more moves.
+    const hold = (m: MouseEvent) => { if (panning) m.stopPropagation(); };
     const onMove = (ev: PointerEvent) => {
+      if (armed && !panning) {
+        if (ev.pointerId !== armed.id || Math.hypot(ev.clientX - armed.x, ev.clientY - armed.y) <= 4) return;
+        panning = true;
+        lastX = fromX = armed.x; lastY = fromY = armed.y;
+        armed = null;
+        window.addEventListener("mousemove", hold, { capture: true });
+        try { el.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+      }
       if (!panning) return;
       const { x, y, zoom } = getViewport();
       setViewport({ x: x + (ev.clientX - lastX), y: y + (ev.clientY - lastY), zoom });
       lastX = ev.clientX; lastY = ev.clientY;
     };
     const endPan = (ev: PointerEvent) => {
+      armed = null;
       if (!panning) return;
       panning = false;
+      window.removeEventListener("mousemove", hold, { capture: true });
       try { el.releasePointerCapture(ev.pointerId); } catch { /* already released */ }
       // The click that ends a pan is not a click on the tile: it would select it and move the camera back.
       if (Math.hypot(ev.clientX - fromX, ev.clientY - fromY) > 4) {
@@ -479,8 +493,11 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
       }
     };
     const onDown = (ev: PointerEvent) => {
-      const pans = ev.button === 1 || (ev.button === 0 && (spaceHeld || (panKeyHeld(ev) && !selected))) || (ev.button === 2 && !selected);
-      if (!pans) return;
+      const pans = ev.button === 1 || (ev.button === 0 && spaceHeld) || (ev.button === 2 && !selected);
+      if (!pans) {
+        if (ev.button === 0 && panKeyHeld(ev) && !selected) armed = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+        return;
+      }
       ev.preventDefault();
       ev.stopPropagation();
       panning = true;
@@ -498,6 +515,7 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", endPan);
       el.removeEventListener("pointercancel", endPan);
+      window.removeEventListener("mousemove", hold, { capture: true });
     };
   }, [selected, getViewport, setViewport, screenToFlowPosition]);
   return ref;
