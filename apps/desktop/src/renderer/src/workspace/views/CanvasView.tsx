@@ -12,7 +12,7 @@
  * freely without touching a live session.
  */
 import { isRemote } from "@hivemind/core/remote-uri";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   MiniMap,
   Panel,
@@ -40,7 +40,7 @@ import { snapViewportCrisp, CameraMoves, FocusMode, FocusOnTile, PanMomentum, Vi
 import { buildBaseNodes, reuseNodes } from "../../canvas-node-build";
 import type { WorkspaceViewPlugin, WorkspaceViewProps } from "../workspace-view";
 import { useCanvasRuntime } from "./canvas-runtime";
-import { MAX_ZOOM, MIN_ZOOM, PAN_KEYS, WHEEL_PAN_SPEED } from "../../canvas-wheel";
+import { MAX_ZOOM, MIN_ZOOM, panKeyHeld, WHEEL_PAN_SPEED } from "../../canvas-wheel";
 import { CanvasDots } from "../../canvas-dots";
 import { tileKind, useTilesVersion } from "../../tiles";
 import { agentById, useAgents } from "../../agents";
@@ -67,6 +67,57 @@ function ViewportMirror({ target }: { target: { current: { x: number; y: number;
   // onStart too: a wheel pan's first notch reaches only the start, so a one-notch pan has no change.
   // Not onEnd: a scroll's end carries the viewport from before it, and the crisp snap would stand down.
   useOnViewportChange({ onStart: mirror, onChange: mirror });
+  return null;
+}
+
+/** Ctrl (⌘ on a Mac) + left drag on the empty canvas, or a frame's, pans; over a tile the tile pans it.
+ *  Not react-flow's pan key: held, it would keep a tile's Ctrl+click from its links. */
+function CtrlDragPan({ wrapRef, onPanned }: { wrapRef: RefObject<HTMLDivElement | null>; onPanned: (at: { x: number; y: number; zoom: number }) => void }) {
+  const camera = useReactFlow();
+  const pannedRef = useRef(onPanned); pannedRef.current = onPanned;
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    let from: { id: number; x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.button !== 0 || !panKeyHeld(e) || !t?.closest(".react-flow__pane")) return;
+      const node = t.closest(".react-flow__node, .react-flow__edge, .react-flow__nodesselection");
+      if (node && !node.classList.contains("react-flow__node-frame")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      from = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      try { wrap.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    };
+    // The whole gesture is the pan's: react-flow sees none of it, the click that ends it included.
+    const onMove = (e: PointerEvent) => {
+      if (!from || e.pointerId !== from.id) return;
+      e.stopPropagation();
+      const { x, y, zoom } = camera.getViewport();
+      void camera.setViewport({ x: x + e.clientX - from.x, y: y + e.clientY - from.y, zoom });
+      from = { id: from.id, x: e.clientX, y: e.clientY };
+    };
+    const swallow = (c: MouseEvent) => { c.stopPropagation(); c.preventDefault(); };
+    const onUp = (e: PointerEvent) => {
+      if (!from || e.pointerId !== from.id) return;
+      e.stopPropagation();
+      from = null;
+      try { wrap.releasePointerCapture(e.pointerId); } catch { /* already released */ }
+      pannedRef.current(camera.getViewport());
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+    };
+    wrap.addEventListener("pointerdown", onDown, { capture: true });
+    wrap.addEventListener("pointermove", onMove, { capture: true });
+    wrap.addEventListener("pointerup", onUp, { capture: true });
+    wrap.addEventListener("pointercancel", onUp, { capture: true });
+    return () => {
+      wrap.removeEventListener("pointerdown", onDown, { capture: true });
+      wrap.removeEventListener("pointermove", onMove, { capture: true });
+      wrap.removeEventListener("pointerup", onUp, { capture: true });
+      wrap.removeEventListener("pointercancel", onUp, { capture: true });
+    };
+  }, [camera, wrapRef]);
   return null;
 }
 
@@ -297,6 +348,13 @@ export function CanvasView({ model, commands }: WorkspaceViewProps) {
     s.push({ t: performance.now(), x: vp.x, y: vp.y });
     if (s.length > 6) s.shift();
   }, [currentViewportRef, alignText]);
+  // A pan driven here, not by react-flow, is kept as one of its own is at its end.
+  const onPanned = useCallback((at: { x: number; y: number; zoom: number }) => {
+    const committed = snapViewportCrisp(at);
+    currentViewportRef.current = committed;
+    setViewport(committed);
+    bumpSnap();
+  }, [bumpSnap, currentViewportRef, setViewport]);
   const onMoveStart = useCallback(() => {
     moveStartSeqRef.current = ++moveSeqRef.current;
     // Ignore move-starts emitted by our OWN momentum setViewport calls — only a
@@ -590,8 +648,8 @@ export function CanvasView({ model, commands }: WorkspaceViewProps) {
           maxZoom={MAX_ZOOM}
           panOnScroll
           panOnScrollSpeed={WHEEL_PAN_SPEED}
-          // Hold Space, or Ctrl (⌘ on a Mac), to pan with left-drag; plain left-drag selects.
-          panActivationKeyCode={PAN_KEYS}
+          // Hold Space to pan with left-drag; plain left-drag selects. Ctrl (⌘) pans in CtrlDragPan.
+          panActivationKeyCode="Space"
           selectionOnDrag
           panOnDrag={PAN_ON_DRAG}
           zoomOnPinch
@@ -637,6 +695,7 @@ export function CanvasView({ model, commands }: WorkspaceViewProps) {
           <PanMomentum req={momentumReq} activeRef={inMomentumRef} onSettle={bumpSnap} />
           <ViewportSnap ask={askSnapRef} moveSeq={moveSeqRef} activeRef={inMomentumRef} />
           <ViewportMirror target={currentViewportRef} />
+          <CtrlDragPan wrapRef={flowWrapRef} onPanned={onPanned} />
           {repoPath && <FollowCamera repo={repoPath} />}
           <BoardPointer target={rt.canvasPointRef} pane={flowWrapRef} />
           {repoPath && <PresenceLayer repo={repoPath} pane={flowWrapRef} />}
