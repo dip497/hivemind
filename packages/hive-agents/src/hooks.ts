@@ -66,7 +66,8 @@ const PROFILE_VARS = ["LOCALAPPDATA", "APPDATA", "USERPROFILE"];
  *  security blocks when it is launched with an encoded script. Undefined when a value cannot be
  *  written safely, and the caller keeps the PowerShell form. */
 function cmdLauncher(env: Record<string, string>, hook: HookScript, req: LaunchRequest): { name: string; body: string; path: string } | undefined {
-  const dir = req.paths.private.replace(/\\/g, "/").replace(/\/+$/, "");
+  let dir = req.paths.private.replace(/\\/g, "/");
+  while (dir.endsWith("/")) dir = dir.slice(0, -1);
   const profiles = PROFILE_VARS.map((k) => [k, req.env[k]] as const)
     .filter((e): e is readonly [string, string] => !!e[1])
     .sort((a, b) => b[1].length - a[1].length);
