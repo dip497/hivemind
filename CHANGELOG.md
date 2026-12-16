@@ -9,7 +9,7 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
-- Fixed: on a Mac, ⌘V pastes and ⌘C copies in a Claude Code tile and in every text field, ⌥ drag selects text in a program that reads the mouse, such as Claude Code, and the menu bar has Hide, Minimize and a Quit that asks first.
+- Fixed: on a Mac, ⌘V pastes and ⌘C copies in a Claude Code tile and in every text field, ⌘Z undoes typing in a field and still undoes on the canvas, ⌥ drag selects text in a program that reads the mouse, such as Claude Code, a terminal takes ⌘← ⌘→ ⌘⌫ and ⌥⌫ as a Mac terminal does, and the menu bar has Hide, Minimize and a Quit that asks first.
 - Fixed: Ctrl+click on an address a terminal shows opens it again; holding Ctrl to pan the canvas had taken the click. The Fit to view button's tip names Shift+1, which now fits the canvas, where it said Esc.
 - Fixed: closing a Browser tile while it was shown on another screen (the browser or phone page, or an agent watching it) could stop the app with "A JavaScript error occurred in the main process: Object has been destroyed".
 - Fixed: on Windows, an agent's hooks no longer start PowerShell with an encoded script, which endpoint security such as Bitdefender blocks, so every prompt in a Claude tile showed a hook error and the tile's status never came. Each hook is now a small `.cmd` file in the agent's folder.
