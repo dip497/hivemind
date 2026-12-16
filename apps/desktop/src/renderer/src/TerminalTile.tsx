@@ -394,6 +394,8 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
       // the canvas never feels fully still/crisp (perpetual GPU compositing
       // across all tiles). Cursor stays solid + visible; zero idle repaint.
       cursorBlink: false,
+      // In a program that reads the mouse (Claude Code), Option+drag still selects, as Shift+drag does elsewhere.
+      macOptionClickForcesSelection: true,
       scrollback: SCROLLBACK,
       allowProposedApi: true,
       // A program may ask for keys by the kitty protocol: Shift+Enter, Ctrl+I and Tab stay apart.
@@ -918,6 +920,9 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
         e.preventDefault();
         return false;
       }
+      // On a Mac a ⌘ chord is the system's (paste, select all), as in any Mac terminal: never sent to
+      // the program, which under the kitty protocol would be told ⌘V instead of being given the paste.
+      if (IS_MAC && e.metaKey && !e.ctrlKey) return false;
       return true;
     });
     /** The terminal's own keys (shared/keymap.ts). False: nothing to do, the key goes to the program. */
