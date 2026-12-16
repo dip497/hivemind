@@ -40,6 +40,7 @@ import { StatusStore } from "./status-store.js";
 import { cleanName } from "@hivemind/agents";
 import { driveSockPath, holderOf, speaksFor, readOrCreateToken, hcpSockPath, tileToken } from "./hooks/token.js";
 import { installCarried } from "./agent-package.js";
+import { continueAfterSuspend } from "./no-suspend.js";
 
 // Lazy: node-pty must never be evaluated inside the compiled `hive` (see bun-pty.ts).
 const spawnPty: (file: string, args: string[] | string, opts: { cwd: string; cols: number; rows: number; name: string; env: Record<string, string> }) => {
@@ -345,7 +346,7 @@ const factory = (spec: SpawnSpec): ManagedPty => {
     get pid() {
       return p.pid;
     },
-    write: (d) => p.write(d),
+    write: (d) => { p.write(d); continueAfterSuspend(p.pid, d); },
     resize: (c, r) => p.resize(c, r),
     kill: (sig) => p.kill(sig),
     pause: () => p.pause(),
