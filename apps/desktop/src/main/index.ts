@@ -344,7 +344,9 @@ async function createWindow(target: string | null = cliLaunchTarget): Promise<vo
   // `show: false`, and a maximize request against an unmapped window is silently
   // dropped by several Linux WMs (mutter among them) — the app then opened at the
   // 1440×920 fallback no matter what the saved state said.
-  win.on("ready-to-show", () => win.show());
+  // Once: Electron says ready-to-show again each time a Browser tile's page loads, and show()
+  // on a shown window brings it in front of the person's other apps.
+  win.once("ready-to-show", () => win.show());
   // Maximize once the window is actually MAPPED. The window is created with
   // `show: false`, and a maximize request against an unmapped X11 window is
   // silently dropped by mutter — issuing it in `ready-to-show`, before or after
