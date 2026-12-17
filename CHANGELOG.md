@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Dependencies with known security issues are updated: tar, node-gyp, minimatch and semver in the build tools, and vite, css-what and semver for the website.
+
 ## [2026.12.0] — 2026-12-16
 
 - Fixed: on a Mac, ⌘V pastes and ⌘C copies in a Claude Code tile and in every text field, ⌘Z undoes typing in a field and still undoes on the canvas, ⌥ drag selects text in a program that reads the mouse, such as Claude Code, a terminal takes ⌘← ⌘→ and ⌘⌫ as a Mac terminal does, and the menu bar has Hide, Minimize and a Quit that asks first.
