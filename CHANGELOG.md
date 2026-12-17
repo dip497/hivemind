@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Hold Space and scroll or drag to pan the canvas from anywhere, as in Figma: over the selected tile too, and while a terminal or editor has the keyboard. A Space tapped without scrolling still types; Ctrl/⌘+scroll still zooms.
+
 ## [2026.12.1] — 2026-12-17
 
 - Dependencies with known security issues are updated: tar, node-gyp, minimatch and semver in the build tools, and vite, css-what and semver for the website.

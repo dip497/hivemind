@@ -41,6 +41,7 @@ import { buildBaseNodes, reuseNodes } from "../../canvas-node-build";
 import type { WorkspaceViewPlugin, WorkspaceViewProps } from "../workspace-view";
 import { useCanvasRuntime } from "./canvas-runtime";
 import { MAX_ZOOM, MIN_ZOOM, panKeyHeld, WHEEL_PAN_SPEED } from "../../canvas-wheel";
+import { spaceHeld } from "../../space-pan";
 import { CanvasDots } from "../../canvas-dots";
 import { tileKind, useTilesVersion } from "../../tiles";
 import { agentById, useAgents } from "../../agents";
@@ -81,7 +82,8 @@ function CtrlDragPan({ wrapRef, onPanned }: { wrapRef: RefObject<HTMLDivElement 
     let from: { id: number; x: number; y: number } | null = null;
     const onDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement | null;
-      if (e.button !== 0 || !panKeyHeld(e) || !t?.closest(".react-flow__pane")) return;
+      // Space too: react-flow's own Space never sees one held back from a terminal (space-pan.ts).
+      if (e.button !== 0 || !(panKeyHeld(e) || spaceHeld()) || !t?.closest(".react-flow__pane")) return;
       const node = t.closest(".react-flow__node, .react-flow__edge, .react-flow__nodesselection");
       if (node && !node.classList.contains("react-flow__node-frame")) return;
       e.preventDefault();
@@ -648,7 +650,8 @@ export function CanvasView({ model, commands }: WorkspaceViewProps) {
           maxZoom={MAX_ZOOM}
           panOnScroll
           panOnScrollSpeed={WHEEL_PAN_SPEED}
-          // Hold Space to pan with left-drag; plain left-drag selects. Ctrl (⌘) pans in CtrlDragPan.
+          // Hold Space to pan with left-drag; plain left-drag selects. Ctrl (⌘), and a Space held
+          // while a terminal has the keyboard, pan in CtrlDragPan.
           panActivationKeyCode="Space"
           selectionOnDrag
           panOnDrag={PAN_ON_DRAG}
