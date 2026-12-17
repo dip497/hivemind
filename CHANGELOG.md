@@ -10,6 +10,7 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 ## [Unreleased]
 
 - Dependencies with known security issues are updated: tar, node-gyp, minimatch and semver in the build tools, and vite, css-what and semver for the website.
+- Fixed: an agent opening pages in a Browser tile no longer brings Hivemind in front of the app you are working in.
 
 ## [2026.12.0] — 2026-12-16
 
