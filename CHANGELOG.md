@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+## [2026.12.1] — 2026-12-17
+
 - Dependencies with known security issues are updated: tar, node-gyp, minimatch and semver in the build tools, and vite, css-what and semver for the website.
 - Fixed: an agent opening pages in a Browser tile no longer brings Hivemind in front of the app you are working in.
 
@@ -2287,7 +2289,8 @@ World, and sandboxed community views), and the e2e/perf harnesses gate every cha
 - **install.sh** — single script for both fresh install and in-place upgrade. Downloads prebuilt binaries from GitHub Releases by default; `--dev` flag clones and builds from source.
 - **GitHub Actions** — `release.yml` (tag-driven build + publish on `v*.*.*`), `ci.yml` (typecheck + build + unit tests on every push / PR).
 
-[Unreleased]: https://github.com/dip497/hivemind/compare/v2026.12.0...HEAD
+[Unreleased]: https://github.com/dip497/hivemind/compare/v2026.12.1...HEAD
+[2026.12.1]: https://github.com/dip497/hivemind/releases/tag/v2026.12.1
 [2026.12.0]: https://github.com/dip497/hivemind/releases/tag/v2026.12.0
 [2026.11.3]: https://github.com/dip497/hivemind/releases/tag/v2026.11.3
 [2026.11.2]: https://github.com/dip497/hivemind/releases/tag/v2026.11.2
