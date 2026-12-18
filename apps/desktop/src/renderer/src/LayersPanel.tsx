@@ -11,7 +11,7 @@
 import { resolveViewId, useViews } from "./workspace/workspace-view";
 import { openAdd } from "./workspace/add-dialog";
 import { setViewMode, useViewMode } from "./workspace/view-mode-store";
-import { exitFailed, groupLook, LOOKS, StatusGlyph, statusLook, statusWord, type StatusLook } from "./workspace/status-look";
+import { exitFailed, groupLook, LOOKS, PULSE, StatusGlyph, statusLook, statusWord, type StatusLook } from "./workspace/status-look";
 import { actionKey } from "./shortcut";
 import { MachineDot, MachineIcon, machineFacts, statusWords } from "./machines/status";
 import { A_DEVICE, GONE_MACHINE, openMachines, placeOf, statusOf, useMachines } from "./machines/store";
@@ -1431,7 +1431,7 @@ function MachineHeader({ group, needsYou, used }: { group: MachineGroup; needsYo
       )}
       {needsYou > 0 && (
         <span className="shrink-0 flex items-center gap-0.5 font-mono tracking-normal text-[var(--color-status-attention-text)]" title={`${needsYou} need you on ${group.label}`} data-machine-needs-you>
-          <span aria-hidden className="size-1.5 rounded-full animate-pulse" style={{ background: "var(--color-status-attention)" }} />
+          <span aria-hidden className={`size-1.5 rounded-full ${PULSE}`} style={{ background: "var(--color-status-attention)" }} />
           {needsYou}
         </span>
       )}
