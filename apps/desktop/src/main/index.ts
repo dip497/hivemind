@@ -74,6 +74,7 @@ import { startPlanBridge, type PlanRequest } from "./plan-bridge.js";
 import { randomUUID } from "node:crypto";
 import { makeSpawnPacer } from "@hivemind/host/spawn-pacer";
 import { handle, handleEffect, on } from "./app-ipc.js";
+import { pressKey, type PageKey } from "./page-keys.js";
 import { hostIntents } from "./audit.js";
 import { ControlPlane } from "@hivemind/host/control/plane";
 import { REATTACH_RESET } from "@hivemind/agent-host/daemon-endpoint";
@@ -2361,6 +2362,17 @@ function startViewHost(): void {
   on("recent:folders", (_e, folders: unknown) => {
     if (Array.isArray(folders)) recentFolders = folders.filter((f): f is string => typeof f === "string").slice(0, 100);
   });
+  // A Space the window held back from a terminal for a canvas pan, typed after all (space-pan.ts):
+  // pressed as real input, so the terminal takes it as it takes a key. A few keys at most.
+  on("keys:replay", (e, keys: unknown) => {
+    if (!Array.isArray(keys) || keys.length > 4 || e.sender.isDestroyed()) return;
+    for (const k of keys as Partial<PageKey>[]) {
+      if ((k?.type !== "keyDown" && k?.type !== "keyUp") || typeof k.key !== "string" || k.key.length > 32) return;
+    }
+    for (const k of keys as PageKey[]) {
+      pressKey(e.sender, { type: k.type, key: k.key, text: typeof k.text === "string" ? k.text.slice(0, 2) : undefined, modifiers: Number(k.modifiers) & 15 });
+    }
+  }, { local: true });
   on("viewLedger:append", (_e, lines: unknown) => { if (Array.isArray(lines)) ledger?.append(lines.slice(0, 10_000)); });
   handle("viewLedger:snapshot", () => ledger?.snapshot() ?? []);
   handle("viewLedger:history", (_e, layoutKey: unknown, day: unknown) => {

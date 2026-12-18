@@ -25,9 +25,9 @@ import { NodeResizer, useReactFlow, type NodeTypes } from "@xyflow/react";
 import { Pin, X } from "./components/icons";
 import { Button } from "./components/ui/button";
 import { clampAnchor } from "./pin-anchor";
-import { inEditable } from "./dom-focus";
 import { IS_MAC } from "./shortcut";
 import { panKeyHeld, wheelPan, wheelZoom } from "./canvas-wheel";
+import { spaceHeld } from "./space-pan";
 import { FrameNode, type FrameNodeData } from "./FrameNode";
 import { TileSlot } from "./workspace/tile-host";
 import { tilePlugin, tileSurfaces, useTilesVersion } from "./tiles";
@@ -408,12 +408,7 @@ function TileShell({
   );
 }
 
-/** Is Space held while nothing is typed into: Space+drag then pans, over a tile too. */
-let spaceHeld = false;
 if (typeof window !== "undefined") {
-  window.addEventListener("keydown", (e) => { if (e.code === "Space" && !inEditable(e.target)) spaceHeld = true; }, { capture: true });
-  window.addEventListener("keyup", (e) => { if (e.code === "Space") spaceHeld = false; }, { capture: true });
-  window.addEventListener("blur", () => { spaceHeld = false; });
   // Linux pastes the selected text when the middle button is released; a middle drag pans, so the
   // paste that ends one is cancelled. A middle click still pastes.
   let middleFrom: { x: number; y: number } | null = null;
@@ -430,7 +425,8 @@ if (typeof window !== "undefined") {
 
 // A tile's wheel and drag, by the canvas's rules: a tile that is not selected is part of the canvas,
 // so the wheel pans and Ctrl/⌘+wheel or a pinch zooms, exactly as over empty canvas (same speed, same
-// zoom steps); the selected tile scrolls its own content. Every tile carries `nowheel`, so this
+// zoom steps); the selected tile scrolls its own content, unless Space is held (space-pan.ts): then it
+// pans too, as in Figma. Every tile carries `nowheel`, so this
 // handler is the one that decides. Capture phase, so it runs before xterm's own wheel handler.
 function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | null> {
   const { getViewport, setViewport, screenToFlowPosition } = useReactFlow();
@@ -440,7 +436,7 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       const zooming = e.ctrlKey || e.metaKey;
-      if (selected && !zooming) return;
+      if (selected && !zooming && !spaceHeld()) return;
       e.preventDefault();
       e.stopPropagation();
       const vp = getViewport();
@@ -493,7 +489,7 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
       }
     };
     const onDown = (ev: PointerEvent) => {
-      const pans = ev.button === 1 || (ev.button === 0 && spaceHeld) || (ev.button === 2 && !selected);
+      const pans = ev.button === 1 || (ev.button === 0 && spaceHeld()) || (ev.button === 2 && !selected);
       if (!pans) {
         if (ev.button === 0 && panKeyHeld(ev) && !selected) armed = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
         return;
