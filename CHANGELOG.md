@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- The canvas's key is ⌘ on a Mac and Ctrl on Linux and Windows, from anywhere: ⌘+drag pans (up, down and sideways) and ⌘+scroll zooms, over the selected tile too and while a terminal has the keyboard. Space no longer pans; it is always a typed space again.
+
 ## [2026.12.2] — 2026-12-18
 
 - Hold Space and scroll or drag to pan the canvas from anywhere, as in Figma: over the selected tile too, and while a terminal or editor has the keyboard. A Space tapped without scrolling still types; Ctrl/⌘+scroll still zooms.

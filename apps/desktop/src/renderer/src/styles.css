@@ -669,7 +669,7 @@ a {
    xyflow auto-adds the `.nopan` class to every draggable node — meaning any
    pointerdown that lands on a node element is blocked from triggering pan
    (see d3-zoom filter, @xyflow/system noPanClassName check). Frames cover
-   huge canvas regions, so pan/right-drag/Space+left-drag/rubber-band all
+   huge canvas regions, so pan/right-drag/⌘/Ctrl+left-drag/rubber-band all
    died inside them. Setting `pointer-events: none` here makes the browser
    skip the entire frame node in hit-testing and route the event to the
    underlying `.react-flow__pane` — which IS the container the Pane handler

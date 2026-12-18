@@ -1,21 +1,26 @@
-// Space held pans the canvas whatever has the keyboard, as in Figma: Space+scroll over the selected
-// terminal moves the camera instead of the scrollback, while a Space tapped in it still types.
+// ⌘ (Ctrl off a Mac) is the canvas's key from anywhere: ⌘+drag pans, ⌘+scroll zooms, over the
+// selected terminal too while it has the keyboard. Space is only ever a typed space.
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const APP_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const MOD = process.platform === "darwin" ? "Meta" : "Control";
 let app: ElectronApplication;
 let page: Page;
 let dir = "";
 
-const camera = () => page.evaluate(() => (document.querySelector(".react-flow__viewport") as HTMLElement).style.transform);
+const camera = () => page.evaluate(() => {
+  const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)\s*scale\(([-\d.]+)\)/.exec((document.querySelector(".react-flow__viewport") as HTMLElement).style.transform)!;
+  return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) };
+});
 const screen = () => page.evaluate(() => [...document.querySelectorAll(".react-flow__node-terminal .xterm")]
   .map((x) => (x.parentElement as (HTMLElement & { __hmScreen?: () => string }) | null)?.__hmScreen?.() ?? "").join("\n"));
+const termBox = async () => (await page.locator(".react-flow__node-terminal .xterm-screen").boundingBox())!;
 
 test.beforeAll(async () => {
-  dir = fs.mkdtempSync("/tmp/hm-space-");
+  dir = fs.mkdtempSync("/tmp/hm-cmd-pan-");
   for (const d of ["home", "xdg"]) fs.mkdirSync(path.join(dir, d));
   app = await electron.launch({
     args: [path.join(APP_DIR, "out/main/index.js"), "--no-sandbox", `--user-data-dir=${dir}/ud`],
@@ -34,7 +39,7 @@ test.beforeAll(async () => {
   const term = page.locator(".react-flow__node-terminal .xterm-screen");
   await term.click();
   await term.click();
-  await expect(page.locator(".react-flow__node-terminal.selected, .react-flow__node-terminal .hm-node-selected")).not.toHaveCount(0);
+  await expect(page.locator(".react-flow__node-terminal .hm-node-selected")).toHaveCount(1);
   await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains("xterm-helper-textarea"))).toBe(true);
 });
 test.afterAll(async () => {
@@ -42,39 +47,47 @@ test.afterAll(async () => {
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test("Space+scroll over the selected terminal pans the canvas and types nothing", async () => {
-  const box = (await page.locator(".react-flow__node-terminal .xterm-screen").boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+test("⌘/Ctrl+drag over the selected terminal pans the canvas, both ways", async () => {
+  const box = await termBox();
+  const x = box.x + box.width / 2, y = box.y + Math.min(box.height / 2, 150);
+  const before = await camera();
+  await page.mouse.move(x, y);
+  await page.keyboard.down(MOD);
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y - 40, { steps: 6 });
+  await page.mouse.move(x - 120, y - 80, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.up(MOD);
+  const after = await camera();
+  expect(after.x).toBeCloseTo(before.x - 120, 0);
+  expect(after.y).toBeCloseTo(before.y - 80, 0);
+  expect(after.zoom).toBe(before.zoom);
+});
+
+test("⌘/Ctrl+scroll over the selected terminal zooms", async () => {
+  const box = await termBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 150));
+  const before = await camera();
+  await page.keyboard.down(MOD);
+  await page.mouse.wheel(0, 200);
+  await page.keyboard.up(MOD);
+  await expect.poll(async () => (await camera()).zoom).toBeLessThan(before.zoom);
+});
+
+test("Space in the terminal types, and Space+drag does not pan", async () => {
+  const box = await termBox();
+  const x = box.x + box.width / 2, y = box.y + Math.min(box.height / 2, 150);
   await page.keyboard.type("echo a");
-  const before = await camera();
-  await page.keyboard.down("Space");
-  await page.mouse.wheel(0, 200);
-  await page.keyboard.up("Space");
-  await expect.poll(camera).not.toBe(before);
-  // The terminal still has the keyboard, and the pan typed no space into it.
-  await page.keyboard.type("b");
-  await page.keyboard.press("Enter");
-  await expect.poll(screen, { timeout: 5_000 }).toMatch(/^ab$/m);
-});
-
-test("a Space tapped in the terminal types, before the key that follows it", async () => {
-  await page.keyboard.type("echo c");
   await page.keyboard.press("Space");
-  await page.keyboard.type("d");
-  // Typed fast, the next key goes down before Space comes up.
-  await page.keyboard.down("Space");
-  await page.keyboard.down("e");
-  await page.keyboard.up("Space");
-  await page.keyboard.up("e");
-  await page.keyboard.press("Enter");
-  await expect.poll(screen, { timeout: 5_000 }).toMatch(/^c d e$/m);
-});
-
-test("without Space, a scroll over the selected terminal leaves the camera where it is", async () => {
-  const box = (await page.locator(".react-flow__node-terminal .xterm-screen").boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 100));
+  await page.keyboard.type("b");
   const before = await camera();
-  await page.mouse.wheel(0, 200);
-  await page.waitForTimeout(300);
-  expect(await camera()).toBe(before);
+  await page.keyboard.down("Space");
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 100, y - 50, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.up("Space");
+  expect(await camera()).toEqual(before);
+  await page.keyboard.press("Enter");
+  await expect.poll(screen, { timeout: 5_000 }).toMatch(/^a b$/m);
 });
