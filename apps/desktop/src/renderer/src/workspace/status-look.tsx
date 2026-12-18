@@ -10,6 +10,9 @@ import type { MachineState } from "../../../shared/ipc";
 import { bucketTileStatus } from "@hivemind/view-host/status";
 import { STATUS_MARKS } from "@hivemind/view-sdk/status";
 
+/** A mark that waits on the person: a few pulses as it arrives, then steady. */
+export const PULSE = "animate-pulse hm-pulse-settle";
+
 export type StatusLook = "working" | "needs" | "done" | "failed" | "idle" | "exited";
 
 /** The word, mark and pulse come from the SDK's one table, which views draw from too; the colour is
@@ -95,7 +98,7 @@ export function groupLook(looks: Iterable<StatusLook>): "needs" | "failed" | "wo
 export function StatusGlyph({ look, className = "size-2", ref }: { look: StatusLook; className?: string; ref?: Ref<SVGSVGElement> }) {
   const l = LOOKS[look];
   return (
-    <svg ref={ref} viewBox="0 0 10 10" aria-hidden data-status-look={look} className={`shrink-0 ${l.pulse ? "animate-pulse" : ""} ${className}`} style={{ color: l.color }}>
+    <svg ref={ref} viewBox="0 0 10 10" aria-hidden data-status-look={look} className={`shrink-0 ${l.pulse ? PULSE : ""} ${className}`} style={{ color: l.color }}>
       <path d={l.shape} fill="currentColor" fillRule="evenodd" />
     </svg>
   );
@@ -108,7 +111,7 @@ export function MachineGlyph({ look, size, named }: { look: MachineLook; size: n
   return (
     <svg viewBox="0 0 10 10" width={size} height={size} data-machine-look={look}
       {...(named ? { role: "img", "aria-label": l.word } : { "aria-hidden": true })}
-      className={`shrink-0 ${l.pulse ? "animate-pulse" : ""}`} style={{ color: l.color }}>
+      className={`shrink-0 ${l.pulse ? PULSE : ""}`} style={{ color: l.color }}>
       {named && <title>{l.word}</title>}
       <path d={l.shape} fill="currentColor" fillRule="evenodd" />
     </svg>
@@ -120,6 +123,6 @@ export function paintGlyph(svg: SVGSVGElement, look: StatusLook): void {
   const l = LOOKS[look];
   svg.dataset.statusLook = look;
   svg.style.color = l.color;
-  svg.classList.toggle("animate-pulse", l.pulse);
+  for (const c of PULSE.split(" ")) svg.classList.toggle(c, l.pulse);
   svg.firstElementChild?.setAttribute("d", l.shape);
 }

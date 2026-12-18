@@ -70,6 +70,10 @@ test.beforeAll(async () => {
       slide.play();
     });
     seen.observe(document.body, { childList: true, subtree: true });
+    // A pulse that never ends never says it ended.
+    document.addEventListener("animationend", (e) => {
+      if ((e.target as Element).matches?.('[data-status-look="needs"]')) (w as { settled?: boolean }).settled = true;
+    }, true);
   });
   // Nothing selected: the agent's ask comes as a toast.
   await page.locator(".react-flow__pane").click({ position: { x: 5, y: 5 } });
@@ -101,7 +105,7 @@ test("under glass, the agent's toast and the app's own notice are solid", async 
   await expect(told).toHaveCSS("backdrop-filter", "none");
 });
 
-test("the Layers chips that ask for you hold their words still; only their needs-you mark pulses", async () => {
+test("the Layers chips that ask for you hold their words still", async () => {
   const panel = page.locator('aside[aria-label="Layers"]');
   const chips = [panel.locator('[data-layer-status="needs"]'), panel.locator('[data-layers-frame-status="needs"]')];
   await expect(chips[0]!).toHaveText("approve?", { timeout: 20_000 });
@@ -110,7 +114,15 @@ test("the Layers chips that ask for you hold their words still; only their needs
     expect(await chip.evaluate((el) => ({ moving: el.getAnimations().length, opacity: getComputedStyle(el).opacity }))).toEqual({ moving: 0, opacity: "1" });
     const mark = chip.locator('[data-status-look="needs"]');
     await expect(mark).toHaveCount(1);
-    expect(await mark.evaluate((el) => el.getAnimations().length)).toBeGreaterThan(0);
+  }
+});
+
+test("a needs-you mark pulses as it arrives, then stays lit while the agent waits", async () => {
+  await expect.poll(() => page.evaluate(() => (window as unknown as { settled?: boolean }).settled), { timeout: 15_000 }).toBe(true);
+  const marks = page.locator('aside[aria-label="Layers"] [data-status-look="needs"]');
+  await expect(marks.first()).toBeVisible();
+  for (const mark of await marks.all()) {
+    expect(await mark.evaluate((el) => ({ moving: el.getAnimations().length, opacity: getComputedStyle(el).opacity }))).toEqual({ moving: 0, opacity: "1" });
   }
 });
 

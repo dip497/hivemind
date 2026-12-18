@@ -1437,6 +1437,8 @@ html.wp-static .hm-wp-image {
    with the pulse stopped. Stepped like the wallpaper drift above, it changes ~4 times a second
    and still reads as a pulse. */
 .animate-pulse { animation-timing-function: steps(4, jump-none); }
+/* A "needs you" mark pulses three times as it arrives, then stays lit: it may wait for hours. */
+.hm-pulse-settle { animation-iteration-count: 3; }
 
 /* ── Liquid-glass light edge — a soft top-inner highlight + low drop shadow so
    frosted panels read as lit glass slabs, not flat translucent rectangles. The
