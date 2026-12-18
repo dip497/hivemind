@@ -81,7 +81,7 @@ function CtrlDragPan({ wrapRef, onPanned }: { wrapRef: RefObject<HTMLDivElement 
     let from: { id: number; x: number; y: number } | null = null;
     const onDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement | null;
-      if (e.button !== 0 || !panKeyHeld(e) || !t?.closest(".react-flow__pane")) return;
+      if (e.button !== 0 || !panKeyHeld(e) || !wrap.contains(t) || !t?.closest(".react-flow__pane")) return;
       const node = t.closest(".react-flow__node, .react-flow__edge, .react-flow__nodesselection");
       if (node && !node.classList.contains("react-flow__node-frame")) return;
       e.preventDefault();
@@ -107,12 +107,14 @@ function CtrlDragPan({ wrapRef, onPanned }: { wrapRef: RefObject<HTMLDivElement 
       window.addEventListener("click", swallow, { capture: true, once: true });
       setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
     };
-    wrap.addEventListener("pointerdown", onDown, { capture: true });
+    // On the window: react-flow hears a press in the page's capture phase, before the canvas, and
+    // would start a drag selection that the pan then never lets it end.
+    window.addEventListener("pointerdown", onDown, { capture: true });
     wrap.addEventListener("pointermove", onMove, { capture: true });
     wrap.addEventListener("pointerup", onUp, { capture: true });
     wrap.addEventListener("pointercancel", onUp, { capture: true });
     return () => {
-      wrap.removeEventListener("pointerdown", onDown, { capture: true });
+      window.removeEventListener("pointerdown", onDown, { capture: true });
       wrap.removeEventListener("pointermove", onMove, { capture: true });
       wrap.removeEventListener("pointerup", onUp, { capture: true });
       wrap.removeEventListener("pointercancel", onUp, { capture: true });

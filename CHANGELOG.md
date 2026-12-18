@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Fixed: after a ⌘/Ctrl+drag pan on empty canvas, moving the mouse no longer draws a selection box.
+
 ## [2026.12.3] — 2026-12-18
 
 - Move a tile to another group from the Layers panel: drag its row onto that frame's group. It is laid out inside that frame on the canvas, and the camera stays where it is.
