@@ -866,7 +866,7 @@ export function Workspace({ cwd, repoPath, root = null, updateAvailable = false,
   }, []);
 
   // Tile spawning + in-frame placement. See useSpawn.
-  const { spawnTile, spawnDefaultAgent, spawnAgent, spawnVis, spawnInto, frameOpen, openPlanReview, placeArrived } = useSpawn({
+  const { placeInFrame, spawnTile, spawnDefaultAgent, spawnAgent, spawnVis, spawnInto, frameOpen, openPlanReview, placeArrived } = useSpawn({
     repoPath,
     positionsRef, sizesRef, tilesRef, frameOfRef, framesRef, selectedFrameIdRef,
     selectedTileIdRef, repoPathRef, rootRef, lastActiveFrameRef, boardRef: board.objectsRef,
@@ -940,6 +940,12 @@ export function Workspace({ cwd, repoPath, root = null, updateAvailable = false,
     onPull: (frameId: string) => { const r = repoOfFrame(frameId); if (r) gitPullMut.mutate({ repoPath: r }); },
     onSleep: (frameId: string) => void sleepActions.sleep(frameId),
     onWake: (frameId: string) => void sleepActions.wake(frameId),
+    onMoveTileIn: (frameId: string, tileId: string) => {
+      const frame = framesRef.current.find((f) => f.id === frameId);
+      if (!frame || frameOfRef.current[tileId] === frameId || !tilesRef.current.some((t) => t.id === tileId)) return;
+      // Where you are stays where it is: the tile moves, the camera and the selection do not.
+      placeInFrame(tileId, frame, { background: true });
+    },
     agentsIn: (frameId: string) => {
       const within = new Set([frameId]);
       for (let grew = true; grew;) {
@@ -956,7 +962,7 @@ export function Workspace({ cwd, repoPath, root = null, updateAvailable = false,
     },
     // Depend on the stable `.mutate` refs, NOT the mutation objects — those are
     // fresh on every isPending tick and would re-render every rail consumer.
-  }), [frameOpen, onCreateWorktree, onAttachWorktree, bindWorkspace, arrangeFrame, updateFrameTitle, updateFrameColor, requestDeleteFrame, unbindBranch, unbindWorkspace, repoPath, repoOfFrame, gitPushMut.mutate, gitPullMut.mutate, sleepActions]);
+  }), [placeInFrame, frameOpen, onCreateWorktree, onAttachWorktree, bindWorkspace, arrangeFrame, updateFrameTitle, updateFrameColor, requestDeleteFrame, unbindBranch, unbindWorkspace, repoPath, repoOfFrame, gitPushMut.mutate, gitPullMut.mutate, sleepActions]);
   // A file in a frame's editor (a path a terminal printed, a pick in Files or Search, a view's), at
   // a line when asked; the frame's editor is started when it has none.
   const openFileInFrame = useCallback((frameId: string | null, path: string, at?: { line?: number; col?: number }): string | null => {

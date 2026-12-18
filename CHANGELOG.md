@@ -9,6 +9,7 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Move a tile to another group from the Layers panel: drag its row onto that frame's group. It is laid out inside that frame on the canvas, and the camera stays where it is.
 - The canvas's key is ⌘ on a Mac and Ctrl on Linux and Windows, from anywhere: ⌘+drag pans (up, down and sideways) and ⌘+scroll zooms, over the selected tile too and while a terminal has the keyboard. Space no longer pans; it is always a typed space again.
 
 ## [2026.12.2] — 2026-12-18

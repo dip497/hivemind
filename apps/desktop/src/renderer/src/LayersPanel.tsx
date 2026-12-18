@@ -16,7 +16,7 @@ import { actionKey } from "./shortcut";
 import { MachineDot, MachineIcon, machineFacts, statusWords } from "./machines/status";
 import { A_DEVICE, GONE_MACHINE, openMachines, placeOf, statusOf, useMachines } from "./machines/store";
 import type { MachineInfo } from "../../shared/ipc";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type PointerEvent as ReactPointerEvent, type DragEvent as ReactDragEvent } from "react";
 import { PanelLeftOpen, ChevronRight, ChevronDown, GitBranch, Server, Folder, FolderOpen, PanelLeftClose, Plus, RefreshCw, Ellipsis, EllipsisVertical, X, Pencil, Trash, Pin, PinOff, Search, Bell, SquarePen, FolderPlus, AddWidget, Blocks, History, Mail, MailOpen, AlarmClock, AlarmClockOff, LayoutList, LogIn, Settings, Settings2, Monitor, Moon, Play } from "./components/icons";
 import { subscribeStatus, type TileStatusKind } from "./agent-status-bus";
 import { AgentIcon, agentById, useAgents } from "./agents";
@@ -213,7 +213,12 @@ interface RowActions {
   /** Fold or unfold the tiles it started. */
   fold: (id: string) => void;
   close?: (id: string) => void;
+  /** Rows drag onto a frame's group, which takes the tile in. */
+  movable?: boolean;
 }
+
+/** What a dragged tile row carries: its id, under a type of its own, so only a tile row is dropped on a frame. */
+const TILE_DRAG = "application/x-hivemind-tile";
 
 /** One tile's row: its mark, its name, and its status when that is worth reading. A terminal's
  *  says what its agent waits on under its name, unless the View menu's Lines is Off: it is two lines high then. */
@@ -234,6 +239,12 @@ const TileRow = memo(function TileRow({ t, depth, selected, actions, lines, star
       onContextMenu={(e) => { e.preventDefault(); actions.menu(t, { x: e.clientX, y: e.clientY }); }}
       onMouseEnter={(e) => actions.hover(t, e.currentTarget)}
       onMouseLeave={() => actions.hover(null)}
+      draggable={actions.movable}
+      onDragStart={actions.movable ? (e) => {
+        actions.hover(null);
+        e.dataTransfer.setData(TILE_DRAG, t.id);
+        e.dataTransfer.effectAllowed = "move";
+      } : undefined}
       data-active={selected}
       data-layer-tile={t.id}
       aria-expanded={started ? !folded : undefined}
@@ -558,7 +569,39 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
     },
     fold: (id) => toggleGroup(`tile:${id}`),
     ...(tileActions ? { close: (id: string) => closeRef.current?.(id) } : {}),
-  }), [!!tileActions, toggleGroup]); // eslint-disable-line react-hooks/exhaustive-deps
+    movable: !!frameActions?.onMoveTileIn,
+  }), [!!tileActions, !!frameActions?.onMoveTileIn, toggleGroup]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The frame group a dragged tile row is over: it is marked, and takes the tile when dropped.
+  const [dropFrame, setDropFrame] = useState<string | null>(null);
+  // A drag let go anywhere else, or called off with Escape, marks nothing.
+  useEffect(() => {
+    if (!dropFrame) return;
+    const clear = () => setDropFrame(null);
+    window.addEventListener("dragend", clear);
+    return () => window.removeEventListener("dragend", clear);
+  }, [dropFrame]);
+  const dropInto = (gid: string) => frameActions?.onMoveTileIn ? {
+    onDragOver: (e: ReactDragEvent) => {
+      if (!e.dataTransfer.types.includes(TILE_DRAG)) return;
+      // The innermost group under the pointer: a worktree's, not the frame around it.
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = "move";
+      if (dropFrame !== gid) setDropFrame(gid);
+    },
+    onDragLeave: (e: ReactDragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropFrame((f) => (f === gid ? null : f));
+    },
+    onDrop: (e: ReactDragEvent) => {
+      const id = e.dataTransfer.getData(TILE_DRAG);
+      if (!id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setDropFrame(null);
+      frameActions.onMoveTileIn!(gid, id);
+    },
+  } : {};
 
   // The rows in the order this render draws them (renderTile fills it): what Ctrl/⌘+1…9 count.
   const drawn = useRef<string[]>([]);
@@ -642,7 +685,8 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
     const agg = frameAgg(gid);
     const commitRename = () => { const t = renaming?.draft.trim(); if (t) frameActions?.onRename(gid, t); setRenaming(null); };
     return (
-      <div key={gid} className={depth === 0 ? "mt-1.5 first:mt-1" : ""}>
+      <div key={gid} className={`${depth === 0 ? "mt-1.5 first:mt-1" : ""} rounded-lg ${dropFrame === gid ? "bg-[var(--surface-3)] shadow-[inset_0_0_0_1px_var(--color-brand)]" : ""}`}
+        data-layers-drop={dropFrame === gid || undefined} {...dropInto(gid)}>
         <div data-layers-frame={gid} className="group/grp flex items-center gap-0.5 h-8 pr-2 mx-2 rounded-lg hover:bg-[var(--color-bg3)] transition-colors" style={{ paddingLeft: depth * 14 }}
           onContextMenu={frameActions ? (e) => { e.preventDefault(); setMenu({ frame, x: e.clientX, y: e.clientY }); } : undefined}>
           <Button variant="ghost" size="icon-2xs" onClick={() => toggleGroup(gid)} aria-label={isCollapsed ? "expand" : "collapse"}>
