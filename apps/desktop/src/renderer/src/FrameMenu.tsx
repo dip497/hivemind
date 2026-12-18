@@ -46,6 +46,9 @@ export interface FrameActions {
   onWake: (frameId: string) => void;
   /** Its agents (and those of the frames in it), awake and asleep. */
   agentsIn: (frameId: string) => { awake: number; asleep: number };
+  /** Move a tile into the frame, laid out beside what is there (a tile row dropped on the frame's
+   *  row in the Layers panel). Nothing happens for a tile already in it. */
+  onMoveTileIn?: (frameId: string, tileId: string) => void;
 }
 
 /** The frame as its menu needs it. */
