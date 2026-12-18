@@ -922,9 +922,6 @@ export interface HiveIpc {
   /** The folders the person opened lately, here and on saved machines (`machine://`), newest
    *  first: their phone starts agents there. */
   recentFolders(folders: string[]): void;
-  /** Press `keys` in the calling window, in order, as real input: a Space held back from a
-   *  terminal for a canvas pan (space-pan.ts) that turned out to be typing. Fire-and-forget. */
-  replayKeys?(keys: { type: "keyDown" | "keyUp"; key: string; text?: string; modifiers?: number }[]): void;
 
   // ── BrowserTile <webview> ↔ agent CDP bridge ──────────────
   /** A BrowserTile reports its guest <webview>'s webContents id (plus its frame
