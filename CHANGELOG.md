@@ -9,6 +9,7 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Fixed: tiles waiting on you no longer keep the GPU busy. The "needs you" mark now pulses in steps, so 12 agents waiting on a prompt cost ~14% CPU instead of ~42% with the window idle.
 - Fixed: after a ⌘/Ctrl+drag pan on empty canvas, moving the mouse no longer draws a selection box.
 
 ## [2026.12.3] — 2026-12-18

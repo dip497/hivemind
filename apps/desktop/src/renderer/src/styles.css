@@ -1431,6 +1431,13 @@ html.wp-static .hm-wp-image {
   .hm-wp-bloom { animation: none !important; }
 }
 
+/* PERF: the "needs you" mark pulses (status-look.tsx), and Tailwind's pulse eases its opacity on
+   every frame. The mark sits in a frosted tile's header, so each frame re-blurs that whole tile:
+   12 Claude tiles waiting on a prompt held the GPU process at ~35% CPU with the window idle, ~2%
+   with the pulse stopped. Stepped like the wallpaper drift above, it changes ~4 times a second
+   and still reads as a pulse. */
+.animate-pulse { animation-timing-function: steps(4, jump-none); }
+
 /* ── Liquid-glass light edge — a soft top-inner highlight + low drop shadow so
    frosted panels read as lit glass slabs, not flat translucent rectangles. The
    highlight is inset (top) so it survives the motion-strip (which only clears
@@ -1558,3 +1565,4 @@ html.glass-on .u-eyebrow { color: var(--color-fg); }
    view's tabs do, already names it. Two bars would give it two ×, one undocking and one ending the
    agent, a few pixels apart. A browser's address bar stays. */
 [data-community-slot] [data-tile-titlebar] { display: none; }
+
