@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+## [2026.12.2] — 2026-12-18
+
 - Hold Space and scroll or drag to pan the canvas from anywhere, as in Figma: over the selected tile too, and while a terminal or editor has the keyboard. A Space tapped without scrolling still types; Ctrl/⌘+scroll still zooms.
 
 ## [2026.12.1] — 2026-12-17
@@ -2291,7 +2293,8 @@ World, and sandboxed community views), and the e2e/perf harnesses gate every cha
 - **install.sh** — single script for both fresh install and in-place upgrade. Downloads prebuilt binaries from GitHub Releases by default; `--dev` flag clones and builds from source.
 - **GitHub Actions** — `release.yml` (tag-driven build + publish on `v*.*.*`), `ci.yml` (typecheck + build + unit tests on every push / PR).
 
-[Unreleased]: https://github.com/dip497/hivemind/compare/v2026.12.1...HEAD
+[Unreleased]: https://github.com/dip497/hivemind/compare/v2026.12.2...HEAD
+[2026.12.2]: https://github.com/dip497/hivemind/releases/tag/v2026.12.2
 [2026.12.1]: https://github.com/dip497/hivemind/releases/tag/v2026.12.1
 [2026.12.0]: https://github.com/dip497/hivemind/releases/tag/v2026.12.0
 [2026.11.3]: https://github.com/dip497/hivemind/releases/tag/v2026.11.3
