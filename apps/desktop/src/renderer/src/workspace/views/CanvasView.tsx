@@ -41,7 +41,6 @@ import { buildBaseNodes, reuseNodes } from "../../canvas-node-build";
 import type { WorkspaceViewPlugin, WorkspaceViewProps } from "../workspace-view";
 import { useCanvasRuntime } from "./canvas-runtime";
 import { MAX_ZOOM, MIN_ZOOM, panKeyHeld, WHEEL_PAN_SPEED } from "../../canvas-wheel";
-import { spaceHeld } from "../../space-pan";
 import { CanvasDots } from "../../canvas-dots";
 import { tileKind, useTilesVersion } from "../../tiles";
 import { agentById, useAgents } from "../../agents";
@@ -82,8 +81,7 @@ function CtrlDragPan({ wrapRef, onPanned }: { wrapRef: RefObject<HTMLDivElement 
     let from: { id: number; x: number; y: number } | null = null;
     const onDown = (e: PointerEvent) => {
       const t = e.target as HTMLElement | null;
-      // Space too: react-flow's own Space never sees one held back from a terminal (space-pan.ts).
-      if (e.button !== 0 || !(panKeyHeld(e) || spaceHeld()) || !t?.closest(".react-flow__pane")) return;
+      if (e.button !== 0 || !panKeyHeld(e) || !t?.closest(".react-flow__pane")) return;
       const node = t.closest(".react-flow__node, .react-flow__edge, .react-flow__nodesselection");
       if (node && !node.classList.contains("react-flow__node-frame")) return;
       e.preventDefault();
@@ -650,9 +648,9 @@ export function CanvasView({ model, commands }: WorkspaceViewProps) {
           maxZoom={MAX_ZOOM}
           panOnScroll
           panOnScrollSpeed={WHEEL_PAN_SPEED}
-          // Hold Space to pan with left-drag; plain left-drag selects. Ctrl (⌘), and a Space held
-          // while a terminal has the keyboard, pan in CtrlDragPan.
-          panActivationKeyCode="Space"
+          // Plain left-drag selects; ⌘+left-drag (Ctrl off a Mac) pans, in CtrlDragPan. No Space key:
+          // a held Space is a typed one in a terminal.
+          panActivationKeyCode={null}
           selectionOnDrag
           panOnDrag={PAN_ON_DRAG}
           zoomOnPinch
@@ -672,7 +670,7 @@ export function CanvasView({ model, commands }: WorkspaceViewProps) {
           // already extending past the window edges, ANY drag triggers
           // continuous auto-pan → tile's screen position barely changes while
           // its internal canvas position moves correctly. Disable so drag is
-          // a pure node move; user can pan separately via Space+drag.
+          // a pure node move; user can pan separately via ⌘/Ctrl+drag.
           autoPanOnNodeDrag={false}
           // Manual selection (react-flow's click-select is dead in our config).
           // Clicking a tile selects it → highlight + handles + front. Clicking a

@@ -27,7 +27,6 @@ import { Button } from "./components/ui/button";
 import { clampAnchor } from "./pin-anchor";
 import { IS_MAC } from "./shortcut";
 import { panKeyHeld, wheelPan, wheelZoom } from "./canvas-wheel";
-import { spaceHeld } from "./space-pan";
 import { FrameNode, type FrameNodeData } from "./FrameNode";
 import { TileSlot } from "./workspace/tile-host";
 import { tilePlugin, tileSurfaces, useTilesVersion } from "./tiles";
@@ -425,8 +424,7 @@ if (typeof window !== "undefined") {
 
 // A tile's wheel and drag, by the canvas's rules: a tile that is not selected is part of the canvas,
 // so the wheel pans and Ctrl/⌘+wheel or a pinch zooms, exactly as over empty canvas (same speed, same
-// zoom steps); the selected tile scrolls its own content, unless Space is held (space-pan.ts): then it
-// pans too, as in Figma. Every tile carries `nowheel`, so this
+// zoom steps); the selected tile scrolls its own content. Every tile carries `nowheel`, so this
 // handler is the one that decides. Capture phase, so it runs before xterm's own wheel handler.
 function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | null> {
   const { getViewport, setViewport, screenToFlowPosition } = useReactFlow();
@@ -436,7 +434,7 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       const zooming = e.ctrlKey || e.metaKey;
-      if (selected && !zooming && !spaceHeld()) return;
+      if (selected && !zooming) return;
       e.preventDefault();
       e.stopPropagation();
       const vp = getViewport();
@@ -452,10 +450,10 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
     el.addEventListener("wheel", onWheel, { passive: false, capture: true });
 
     // A tile (a node) takes the pointer, so react-flow's pane pan never starts over one: drive it here.
-    // Middle drag pans anywhere (Linux sends a three-finger drag as the middle button), Space+left drag
-    // pans anywhere, Ctrl/⌘+left drag pans over a tile that is not selected once it moves (a Ctrl+click
-    // that does not move is the tile's, for its links), right drag pans over a tile that is not selected
-    // (a selected one keeps its menu).
+    // Middle drag pans anywhere (Linux sends a three-finger drag as the middle button), ⌘+left drag (Ctrl
+    // off a Mac) pans over any tile once it moves, the selected one and a terminal with the keyboard too
+    // (a ⌘/Ctrl+click that does not move is the tile's, for its links), right drag pans over a tile that
+    // is not selected (a selected one keeps its menu).
     let panning = false;
     let lastX = 0, lastY = 0, fromX = 0, fromY = 0;
     let armed: { id: number; x: number; y: number } | null = null;
@@ -489,9 +487,9 @@ function useTileWheelZoom(selected: boolean): React.RefObject<HTMLDivElement | n
       }
     };
     const onDown = (ev: PointerEvent) => {
-      const pans = ev.button === 1 || (ev.button === 0 && spaceHeld()) || (ev.button === 2 && !selected);
+      const pans = ev.button === 1 || (ev.button === 2 && !selected);
       if (!pans) {
-        if (ev.button === 0 && panKeyHeld(ev) && !selected) armed = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
+        if (ev.button === 0 && panKeyHeld(ev)) armed = { id: ev.pointerId, x: ev.clientX, y: ev.clientY };
         return;
       }
       ev.preventDefault();

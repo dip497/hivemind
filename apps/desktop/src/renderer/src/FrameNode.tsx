@@ -105,7 +105,7 @@ export function FrameNode({ id, data, selected }: { id: string; data: FrameNodeD
     <div
       className="group w-full h-full rounded-xl relative"
       // Frame node is pointer-transparent at the .react-flow__node-frame
-      // wrapper level (styles.css). Pan/right-drag/Space+left/rubber-band
+      // wrapper level (styles.css). Pan/right-drag/⌘/Ctrl+left/rubber-band
       // selection all need pointer events to reach the pane container —
       // xyflow auto-adds `.nopan` to every draggable node which blocks pan
       // starting from a node element. Header bar + NodeResizer handles
