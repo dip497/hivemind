@@ -52,6 +52,7 @@ import type { PinRect } from "./workspace/tile-surfaces";
 import { clampAnchor } from "./pin-anchor";
 import { pickEditorTile } from "./workspace/editor-target";
 import type { TileKind } from "./tile-kinds";
+import { moveNextTo, type Edge } from "./workspace/tile-order";
 import { tileKind, useTilesVersion, type EditorReveal, type HistoryRequest } from "./tiles";
 import { kindsThatOpenNow } from "./tool-availability";
 import {
@@ -945,6 +946,17 @@ export function Workspace({ cwd, repoPath, root = null, updateAvailable = false,
       if (!frame || frameOfRef.current[tileId] === frameId || !tilesRef.current.some((t) => t.id === tileId)) return;
       // Where you are stays where it is: the tile moves, the camera and the selection do not.
       placeInFrame(tileId, frame, { background: true });
+    },
+    onMoveTileNextTo: (tileId: string, targetId: string, edge: Edge) => {
+      if (!tilesRef.current.some((t) => t.id === targetId)) return;
+      const to = frameOfRef.current[targetId] ?? null;
+      if (to !== (frameOfRef.current[tileId] ?? null)) {
+        // Out of a frame onto the bare canvas is a drag on the canvas, not here.
+        const frame = to ? framesRef.current.find((f) => f.id === to) : undefined;
+        if (!frame) return;
+        placeInFrame(tileId, frame, { background: true });
+      }
+      setTiles((ts) => moveNextTo(ts, tileId, targetId, edge));
     },
     agentsIn: (frameId: string) => {
       const within = new Set([frameId]);

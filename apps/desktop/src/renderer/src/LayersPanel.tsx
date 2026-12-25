@@ -12,12 +12,13 @@ import { resolveViewId, useViews } from "./workspace/workspace-view";
 import { openAdd } from "./workspace/add-dialog";
 import { setViewMode, useViewMode } from "./workspace/view-mode-store";
 import { exitFailed, groupLook, LOOKS, PULSE, StatusGlyph, statusLook, statusWord, type StatusLook } from "./workspace/status-look";
-import { actionKey } from "./shortcut";
+import { actionKey, IS_MAC } from "./shortcut";
+import type { Edge } from "./workspace/tile-order";
 import { MachineDot, MachineIcon, machineFacts, statusWords } from "./machines/status";
 import { A_DEVICE, GONE_MACHINE, openMachines, placeOf, statusOf, useMachines } from "./machines/store";
 import type { MachineInfo } from "../../shared/ipc";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode, type PointerEvent as ReactPointerEvent, type DragEvent as ReactDragEvent } from "react";
-import { PanelLeftOpen, ChevronRight, ChevronDown, GitBranch, Server, Folder, FolderOpen, PanelLeftClose, Plus, RefreshCw, Ellipsis, EllipsisVertical, X, Pencil, Trash, Pin, PinOff, Search, Bell, SquarePen, FolderPlus, AddWidget, Blocks, History, Mail, MailOpen, AlarmClock, AlarmClockOff, LayoutList, LogIn, Settings, Settings2, Monitor, Moon, Play } from "./components/icons";
+import { PanelLeftOpen, ChevronRight, ChevronDown, GitBranch, Server, Folder, FolderOpen, PanelLeftClose, Plus, RefreshCw, Ellipsis, EllipsisVertical, X, Pencil, Trash, Pin, PinOff, Search, Bell, SquarePen, FolderPlus, AddWidget, Blocks, History, Mail, MailOpen, AlarmClock, AlarmClockOff, LayoutList, LogIn, Settings, Settings2, Monitor, Moon, Play, ArrowUp, ArrowDown } from "./components/icons";
 import { subscribeStatus, type TileStatusKind } from "./agent-status-bus";
 import { AgentIcon, agentById, useAgents } from "./agents";
 import { isOpenedUnread } from "./worker-tiles";
@@ -215,14 +216,35 @@ interface RowActions {
   close?: (id: string) => void;
   /** Rows drag onto a frame's group, which takes the tile in. */
   movable?: boolean;
+  /** Rows drag between other rows, which puts the tile there in the workspace's order. */
+  sort?: {
+    start: (t: ModelTile) => void;
+    end: () => void;
+    /** A dragged row is over this one, nearer the edge given: true when it may land there. */
+    over: (id: string, edge: Edge) => boolean;
+    /** The dragged row left this one. */
+    leave: (id: string) => void;
+    drop: (id: string, target: string, edge: Edge) => void;
+    /** Alt+↑/↓: one place up or down among the rows beside it. */
+    nudge: (id: string, by: -1 | 1) => void;
+  };
 }
+
+/** The edge of a row the pointer is nearer. */
+const edgeOf = (e: ReactDragEvent<HTMLElement>): Edge => {
+  const r = e.currentTarget.getBoundingClientRect();
+  return e.clientY < r.top + r.height / 2 ? "before" : "after";
+};
+/** Where a row sorts as Alt+↑/↓ name it, for the menu. */
+const NUDGE_KEYS = IS_MAC ? ["⌥↑", "⌥↓"] : ["Alt+↑", "Alt+↓"];
 
 /** What a dragged tile row carries: its id, under a type of its own, so only a tile row is dropped on a frame. */
 const TILE_DRAG = "application/x-hivemind-tile";
 
 /** One tile's row: its mark, its name, and its status when that is worth reading. A terminal's
  *  says what its agent waits on under its name, unless the View menu's Lines is Off: it is two lines high then. */
-const TileRow = memo(function TileRow({ t, depth, selected, actions, lines, started = 0, folded = false, jumpKey, until, asleep = false, failed = false }: { t: ModelTile; depth: number; selected: boolean; actions: RowActions; lines: LayersPrefs["lines"]; started?: number; folded?: boolean; jumpKey?: number; until?: string; asleep?: boolean; failed?: boolean }) {
+const TileRow = memo(function TileRow({ t, depth, selected, actions, lines, started = 0, folded = false, jumpKey, until, asleep = false, failed = false, sortable = false, dropEdge }: { t: ModelTile; depth: number; selected: boolean; actions: RowActions; lines: LayersPrefs["lines"]; started?: number; folded?: boolean; jumpKey?: number; until?: string; asleep?: boolean; failed?: boolean; sortable?: boolean; dropEdge?: Edge }) {
+  const sort = sortable ? actions.sort : undefined;
   const st = t.status;
   const unread = isUnread(t);
   const isPlan = !!tileKind(t.kind).waitsOnPerson;
@@ -235,7 +257,13 @@ const TileRow = memo(function TileRow({ t, depth, selected, actions, lines, star
       aria-describedby={lined ? lineId(t.id) : undefined}
       tabIndex={0}
       onClick={() => actions.focus(t.id)}
-      onKeyDown={(e) => { if (e.key === "Enter") actions.focus(t.id); }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") actions.focus(t.id);
+        else if (sort && e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+          e.preventDefault();
+          sort.nudge(t.id, e.key === "ArrowUp" ? -1 : 1);
+        }
+      }}
       onContextMenu={(e) => { e.preventDefault(); actions.menu(t, { x: e.clientX, y: e.clientY }); }}
       onMouseEnter={(e) => actions.hover(t, e.currentTarget)}
       onMouseLeave={() => actions.hover(null)}
@@ -244,6 +272,24 @@ const TileRow = memo(function TileRow({ t, depth, selected, actions, lines, star
         actions.hover(null);
         e.dataTransfer.setData(TILE_DRAG, t.id);
         e.dataTransfer.effectAllowed = "move";
+        sort?.start(t);
+      } : undefined}
+      onDragEnd={sort ? () => sort.end() : undefined}
+      // Over a row, a drop goes before or after it: the frame around it does not also take it in.
+      onDragOver={sort ? (e) => {
+        if (!e.dataTransfer.types.includes(TILE_DRAG)) return;
+        e.stopPropagation();
+        if (!sort.over(t.id, edgeOf(e))) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      } : undefined}
+      onDragLeave={sort ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) sort.leave(t.id); } : undefined}
+      onDrop={sort ? (e) => {
+        const id = e.dataTransfer.getData(TILE_DRAG);
+        if (!id) return;
+        e.preventDefault();
+        e.stopPropagation();
+        sort.drop(id, t.id, edgeOf(e));
       } : undefined}
       data-active={selected}
       data-layer-tile={t.id}
@@ -257,6 +303,11 @@ const TileRow = memo(function TileRow({ t, depth, selected, actions, lines, star
         selected ? "text-[var(--color-fg)]" : "text-[var(--color-fg)] hover:bg-[var(--surface-3)]"
       }`}
     >
+      {/* Where the dragged row will land: a line in the gap on that side. */}
+      {dropEdge && (
+        <span aria-hidden data-layers-drop-line={dropEdge} className="pointer-events-none absolute right-0 z-10 h-0.5 rounded-full bg-[var(--color-brand)] forced-colors:bg-[Highlight]"
+          style={{ left: 8 + depth * 14, [dropEdge === "before" ? "top" : "bottom"]: -1 }} />
+      )}
       {/* What it started folds under it: the chevron sits in the indent, left of its mark. */}
       {started > 0 && (
         <button type="button" data-layer-fold={t.id} aria-label={`${folded ? "Show" : "Hide"} the ${started} it started`}
@@ -554,7 +605,33 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
   focusRef.current = onFocusTile;
   const closeRef = useRef(tileActions?.onClose);
   closeRef.current = tileActions?.onClose;
-  const rowActions = useMemo<RowActions>(() => ({
+  // A row dragged between two others: where it would land, marked by a line on that row.
+  const [dropAt, setDropAt] = useState<{ id: string; edge: Edge } | null>(null);
+  const dragged = useRef<ModelTile | null>(null);
+  // Filled as rows are drawn: the rows listed beside each one, and the row it is drawn under.
+  const besideOf = useRef(new Map<string, ModelTile[]>());
+  const underOf = useRef(new Map<string, string | null>());
+  const moveRef = useRef(frameActions?.onMoveTileNextTo);
+  moveRef.current = frameActions?.onMoveTileNextTo;
+  // Said once per move, for a screen reader: what moved, and where.
+  const [moved, setMoved] = useState("");
+  const rowActions = useMemo<RowActions>(() => {
+    const canLand = (d: ModelTile, id: string, edge: Edge): boolean => {
+      if (d.id === id) return false;
+      const beside = besideOf.current.get(id);
+      const target = beside?.find((x) => x.id === id);
+      // Only among rows drawn at the same level, and never out of a frame onto the bare canvas.
+      if (!target || (underOf.current.get(id) ?? null) !== (underOf.current.get(d.id) ?? null) || (!target.frameId && d.frameId)) return false;
+      // Already there: the row on that side of it is the one dragged.
+      const i = beside!.indexOf(target);
+      return beside![edge === "before" ? i - 1 : i + 1]?.id !== d.id;
+    };
+    const move = (id: string, target: ModelTile, edge: Edge) => {
+      const name = besideOf.current.get(id)?.find((x) => x.id === id)?.name ?? "Tile";
+      moveRef.current?.(id, target.id, edge);
+      setMoved(`${name} moved ${edge === "before" ? "above" : "below"} ${target.name}`);
+    };
+    return {
     focus: (id) => focusRef.current(id),
     menu: (tile, at) => { setCard(null); setTileMenu({ tile, ...at }); },
     hover: (tile, el) => {
@@ -570,7 +647,39 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
     fold: (id) => toggleGroup(`tile:${id}`),
     ...(tileActions ? { close: (id: string) => closeRef.current?.(id) } : {}),
     movable: !!frameActions?.onMoveTileIn,
-  }), [!!tileActions, !!frameActions?.onMoveTileIn, toggleGroup]); // eslint-disable-line react-hooks/exhaustive-deps
+    ...(frameActions?.onMoveTileNextTo ? {
+      sort: {
+        start: (t) => { dragged.current = t; },
+        end: () => { dragged.current = null; setDropAt(null); },
+        over: (id, edge) => {
+          const ok = !!dragged.current && canLand(dragged.current, id, edge);
+          setDropAt((at) => (!ok ? (at ? null : at) : at?.id === id && at.edge === edge ? at : { id, edge }));
+          return ok;
+        },
+        leave: (id) => setDropAt((at) => (at?.id === id ? null : at)),
+        drop: (id, targetId, edge) => {
+          const d = dragged.current;
+          dragged.current = null;
+          setDropAt(null);
+          const target = besideOf.current.get(targetId)?.find((x) => x.id === targetId);
+          if (d?.id === id && target && canLand(d, targetId, edge)) move(id, target, edge);
+        },
+        nudge: (id, by) => {
+          const beside = besideOf.current.get(id) ?? [];
+          const target = beside[beside.findIndex((x) => x.id === id) + by];
+          if (!target) return;
+          move(id, target, by < 0 ? "before" : "after");
+          // React may move the row's node to reorder the list, which takes focus off it.
+          requestAnimationFrame(() => {
+            const el = document.querySelector<HTMLElement>(`[data-layer-tile="${CSS.escape(id)}"]`);
+            el?.scrollIntoView({ block: "nearest" });
+            el?.focus({ preventScroll: true });
+          });
+        },
+      },
+    } : {}),
+  };
+  }, [!!tileActions, !!frameActions?.onMoveTileIn, !!frameActions?.onMoveTileNextTo, toggleGroup]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The frame group a dragged tile row is over: it is marked, and takes the tile when dropped.
   const [dropFrame, setDropFrame] = useState<string | null>(null);
@@ -589,6 +698,7 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
       e.stopPropagation();
       e.dataTransfer.dropEffect = "move";
       if (dropFrame !== gid) setDropFrame(gid);
+      setDropAt((at) => (at ? null : at));
     },
     onDragLeave: (e: ReactDragEvent) => {
       if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropFrame((f) => (f === gid ? null : f));
@@ -606,6 +716,10 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
   // The rows in the order this render draws them (renderTile fills it): what Ctrl/⌘+1…9 count.
   const drawn = useRef<string[]>([]);
   drawn.current = [];
+  besideOf.current = new Map();
+  underOf.current = new Map();
+  // Rows sort by dragging only where the list is the workspace's own order, grouped by frame.
+  const canSort = !!frameActions?.onMoveTileNextTo && view.tree && prefs.sortBy === "canvas";
   useEffect(() => { setPanelOrder(drawn.current); });
   useEffect(() => () => setPanelOrder([]), []);
   // Held a moment, Ctrl or ⌘ numbers the first nine rows; any key or letting go hides them.
@@ -622,6 +736,15 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
     window.addEventListener("blur", stop);
     return () => { stop(); window.removeEventListener("keydown", down, true); window.removeEventListener("keyup", stop, true); window.removeEventListener("blur", stop); };
   }, []);
+
+  /** A row's Move up and Move down, for its menu: only where there is a row to pass. */
+  const movesOf = (id: string): { onMoveUp?: () => void; onMoveDown?: () => void } => {
+    const beside = besideOf.current.get(id);
+    const nudge = rowActions.sort?.nudge;
+    if (!beside || !nudge) return {};
+    const i = beside.findIndex((x) => x.id === id);
+    return { ...(i > 0 ? { onMoveUp: () => nudge(id, -1) } : {}), ...(i >= 0 && i < beside.length - 1 ? { onMoveDown: () => nudge(id, 1) } : {}) };
+  };
 
   // Collapsed → a small FLOATING button over the canvas's top-left; its dot still says
   // "an agent needs you" / "busy".
@@ -648,8 +771,12 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
   const frameAgg = (fid: string) => groupLook(frameLooks(fid));
   const needsYouIn = (fid: string): number => shownIn(fid).filter((t) => t.needsYou).length + childFramesOf(fid).reduce((n, k) => n + needsYouIn(k.id), 0);
 
-  const renderTile = (t: ModelTile, depth: number): ReactNode => {
+  /** `beside`: the rows listed with it, in a list that sorts by dragging; `under`: the row it hangs from. */
+  const renderTile = (t: ModelTile, depth: number, beside?: ModelTile[], under: string | null = null): ReactNode => {
     drawn.current.push(t.id);
+    const sortable = canSort && !!beside;
+    if (sortable) { besideOf.current.set(t.id, beside!); underOf.current.set(t.id, under); }
+    const dropEdge = dropAt?.id === t.id ? dropAt.edge : undefined;
     const n = drawn.current.length;
     const key = numbered && n <= 9 ? n : undefined;
     if (renamingTile?.id === t.id) {
@@ -664,11 +791,11 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
     }
     const started = view.kids.get(t.id) ?? [];
     const folded = collapsed.has(`tile:${t.id}`);
-    if (!started.length) return <TileRow key={t.id} t={t} depth={depth} selected={t.id === selectedTileId} actions={rowActions} lines={prefs.lines} jumpKey={key} asleep={asleep.has(t.id)} failed={failed.has(t.id)} />;
+    if (!started.length) return <TileRow key={t.id} t={t} depth={depth} selected={t.id === selectedTileId} actions={rowActions} lines={prefs.lines} jumpKey={key} asleep={asleep.has(t.id)} failed={failed.has(t.id)} sortable={sortable} dropEdge={dropEdge} />;
     return (
       <div key={t.id} role="group" aria-label={`${t.name} and what it started`} data-layer-started={t.id}>
-        <TileRow t={t} depth={depth} selected={t.id === selectedTileId} actions={rowActions} lines={prefs.lines} started={started.length} folded={folded} jumpKey={key} asleep={asleep.has(t.id)} failed={failed.has(t.id)} />
-        {!folded && started.map((k) => renderTile(k, depth + 1))}
+        <TileRow t={t} depth={depth} selected={t.id === selectedTileId} actions={rowActions} lines={prefs.lines} started={started.length} folded={folded} jumpKey={key} asleep={asleep.has(t.id)} failed={failed.has(t.id)} sortable={sortable} dropEdge={dropEdge} />
+        {!folded && started.map((k) => renderTile(k, depth + 1, started, t.id))}
       </div>
     );
   };
@@ -732,7 +859,7 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
           // Nesting guide rail the child rows hang from.
           <div className="relative">
             <span aria-hidden className="absolute top-0 bottom-1 w-px bg-[var(--color-line)]" style={{ left: depth * 14 + 18 }} />
-            {items.map((t) => renderTile(t, depth + 1))}
+            {items.map((t) => renderTile(t, depth + 1, items))}
             {kids.map((k) => renderFrameGroup(k, depth + 1, groupByMachine))}
           </div>
         )}
@@ -895,7 +1022,7 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
                 )}
               </span>
             </div>
-            {looseTiles.map((t) => renderTile(t, 1))}
+            {looseTiles.map((t) => renderTile(t, 1, looseTiles))}
           </div>
         )}
         {view.hiddenAsleep > 0 && (
@@ -972,11 +1099,13 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
         <FrameMenu frame={menu.frame} at={{ x: menu.x, y: menu.y }} actions={frameActions} arrange={canvas} onClose={() => setMenu(null)}
           onRename={() => setRenaming({ id: menu.frame.id, draft: menu.frame.title })} />
       )}
+      <span role="status" className="sr-only" data-layers-moved>{moved}</span>
       {tileMenu && (
         <TileRailMenu tile={tileMenu.tile} x={tileMenu.x} y={tileMenu.y} pinned={pinnedSet.has(tileMenu.tile.id)}
           onPin={() => togglePin(tileMenu.tile.id)}
           onUnread={tileMenu.tile.activity !== null ? (on) => setSeen(tileMenu.tile.id, on ? tileMenu.tile.activity! - 1 : Date.now()) : undefined}
           onSnooze={(until) => setSnooze(tileMenu.tile.id, until)}
+          {...movesOf(tileMenu.tile.id)}
           onCloseTile={tileActions ? (id) => tileActions.onClose(id) : undefined}
           onRequestRename={tileActions ? (id, draft) => setRenamingTile({ id, draft }) : undefined}
           {...(sleepActions && tileMenu.tile.kind === AGENT_TILE_KIND
@@ -1285,7 +1414,7 @@ function HoverCard({ tile, top, left, now, frame, agent, failed }: { tile: Model
 interface MachineGroup { key: string; label: string; hostId?: string; machine?: MachineInfo; frames: LayerFrame[] }
 
 /** A tile row's menu (its ⋮, or a right-click): pin, rename, close, each with its key while open. */
-function TileRailMenu({ tile, x, y, pinned, onPin, onUnread, onSnooze, onCloseTile, onRequestRename, onSleep, onWake, close }: {
+function TileRailMenu({ tile, x, y, pinned, onPin, onUnread, onSnooze, onMoveUp, onMoveDown, onCloseTile, onRequestRename, onSleep, onWake, close }: {
   tile: ModelTile;
   x: number;
   y: number;
@@ -1295,6 +1424,9 @@ function TileRailMenu({ tile, x, y, pinned, onPin, onUnread, onSnooze, onCloseTi
   onUnread?: (unread: boolean) => void;
   /** Snooze it until then, or wake it (null). */
   onSnooze: (until: number | null) => void;
+  /** One place up or down among the rows beside it, as Alt+↑/↓ does. */
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
   onCloseTile?: (id: string) => void;
   onRequestRename?: (id: string, draft: string) => void;
   /** Put its agent to sleep, or wake it: one or the other, on an agent's row. */
@@ -1346,6 +1478,20 @@ function TileRailMenu({ tile, x, y, pinned, onPin, onUnread, onSnooze, onCloseTi
               ))}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+        )}
+        {onMoveUp && (
+          <DropdownMenuItem onSelect={() => run(onMoveUp)} data-layers-move-up>
+            <span className="shrink-0 grid place-items-center size-4 text-[var(--color-fg3)]"><ArrowUp size={13} /></span>
+            <span className="truncate">Move up</span>
+            <DropdownMenuShortcut>{NUDGE_KEYS[0]}</DropdownMenuShortcut>
+          </DropdownMenuItem>
+        )}
+        {onMoveDown && (
+          <DropdownMenuItem onSelect={() => run(onMoveDown)} data-layers-move-down>
+            <span className="shrink-0 grid place-items-center size-4 text-[var(--color-fg3)]"><ArrowDown size={13} /></span>
+            <span className="truncate">Move down</span>
+            <DropdownMenuShortcut>{NUDGE_KEYS[1]}</DropdownMenuShortcut>
+          </DropdownMenuItem>
         )}
         {onSleep && (
           <DropdownMenuItem onSelect={() => run(onSleep)} data-layers-sleep>
