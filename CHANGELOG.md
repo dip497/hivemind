@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Added: reorder tiles in the Layers panel. Drag a row between two rows (a line shows where it lands), into another frame's list at a spot, or use Alt+↑/↓ or **Move up** / **Move down** in its menu. ⌘/Ctrl+1…9 and the phone follow the new order.
+
 ## [2026.12.4] — 2026-12-18
 
 - Fixed: tiles waiting on you no longer keep the GPU busy. The "needs you" mark now pulses in steps, so 12 agents waiting on a prompt cost ~14% CPU instead of ~42% with the window idle.
