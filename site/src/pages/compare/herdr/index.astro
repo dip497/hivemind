@@ -1,0 +1,62 @@
+---
+import Article from '../../../layouts/Article.astro';
+import Command from '../../../components/Command.astro';
+import StackTable from '../../../components/StackTable.astro';
+import Questions from '../../../components/Questions.astro';
+import { CHECKED, rows } from '../../../data/herdr';
+import { link, repo } from '../../../lib/site';
+
+const questions = [
+  { q: 'Is Hivemind a good Herdr alternative?', a: 'Yes, if you want to share a live workspace with other people, or want a browser, an editor and git history beside your agents. If you mainly want a native app and a phone app that connects over ssh, Herdr fits better.' },
+  { q: 'Are Hivemind and Herdr free?', a: 'Yes. Hivemind is MIT licensed and Herdr is Apache-2.0. Neither includes AI: you use your own Claude Code, Codex or other agent accounts.' },
+  { q: 'Can agents change both apps?', a: 'Yes. In Hivemind an agent writes views, widgets and tools; views and widgets run in a sandbox with no network, and a view can search your project’s files only if it lists that permission. In Herdr an agent edits layouts, themes and mods; mods are trusted code that runs with your access.' },
+  { q: 'Which one has a phone app?', a: 'Herdr has apps for iPhone, iPad and Android that connect to your machines over ssh. Hivemind has a page you open in your phone’s browser, and it needs a network server of your own.' },
+  { q: 'Can I use both?', a: 'Yes. Each keeps its own terminals, so an agent started in one does not appear in the other. Both can open the same git worktrees.' },
+];
+---
+<Article
+  title="Hivemind vs Herdr: which should run your coding agents?"
+  description="Hivemind and Herdr both run Claude Code, Codex and other agents side by side, free and open source. Compare sharing, tools, phone access, plugins and privacy."
+  heading="Hivemind vs Herdr" published={CHECKED} under={[['Compare', 'compare/']]} questions={questions}>
+  <p class="short">Choose Hivemind to share a live workspace with other people and to have a browser, an editor and git beside your agents. Choose Herdr for a native app with ready-made phone apps. Both are free, open source and keep agents running after you close the window.</p>
+  <p>We make Hivemind, so check us: every fact about Herdr comes from its own pages, <a href="#sources">listed below</a>, and we say where Herdr is ahead.</p>
+
+  <h2 id="table">Side by side</h2>
+  <div class="scroll wide">
+    <StackTable columns={['What', 'Hivemind', 'Herdr']} rows={rows} />
+  </div>
+
+  <h2 id="hivemind">Choose Hivemind when</h2>
+  <ul>
+    <li><b>You work with someone.</b> Send an invite and they join your running workspace. They can watch, move tiles, type in a terminal or drive agents, depending on the role you give. People on your network need only the app; people elsewhere also need a <a href={link('guide/self-hosting/')}>network server you run</a>. <a href={link('guide/multiplayer/')}>Share a workspace</a></li>
+    <li><b>You review what agents write.</b> The diff, the file, its history and the running page sit beside the agent. Comment on a line and it becomes the agent’s next task. <a href={link('guide/review/')}>Review changes</a></li>
+    <li><b>You install things other people wrote.</b> Widgets get no files and no network. Views get no network, and can search your project’s files only if they list that permission. Tools do get your access, so they start switched off. <a href={link('guide/security-and-privacy/')}>What can reach what</a></li>
+    <li><b>You want your place back after a reboot.</b> Claude Code and other agents that can resume continue the same conversation. Herdr’s older terminal app does this too; its desktop app does it only for programs that support terminal resume. <a href={link('guide/background-process/')}>What is kept</a></li>
+  </ul>
+  <img src={link('shots/showcase/waiting-on-you-board.webp')} width="1600" height="1000" loading="lazy" decoding="async"
+    alt="Hivemind with agents from five projects in one list. Two are marked needs you." />
+
+  <h2 id="herdr">Choose Herdr when</h2>
+  <ul>
+    <li><b>You want a phone app today.</b> Herdr’s apps connect over ssh or Tailscale with no server to set up. Hivemind’s phone page needs your own network server, about 15 minutes of work.</li>
+    <li><b>You want a native app.</b> Herdr draws its own window in Rust. Hivemind is built on Electron.</li>
+    <li><b>You use an Arm Linux desktop, or rely on Windows.</b> Hivemind has no Arm Linux app, and its Windows app is not yet tested on real hardware.</li>
+    <li><b>You want the bigger community.</b> Herdr’s terminal app has more than 50,000 GitHub stars, and its gallery lists more than a thousand mods.</li>
+  </ul>
+
+  <h2 id="move">Try Hivemind on a Herdr project</h2>
+  <p>Your agents are the same programs with the same logins, so there is nothing to convert. Running terminals stay in Herdr.</p>
+  <ol>
+    <li><a href={link('download/')}>Install Hivemind</a>.</li>
+    <li>Open the project: <code>cd ~/my-project && hivemind .</code></li>
+    <li>Open a worktree Herdr made as a frame:</li>
+  </ol>
+  <Command code="hive ctl frame add --folder ~/.herdr/worktrees/my-project/fix-login --name fix-login" />
+  <div class="cta"><a class="btn" href={link('download/')}>Download Hivemind</a><a href={link('compare/')}>Compare other apps</a></div>
+
+  <Questions questions={questions} />
+
+  <h2 id="sources">Sources</h2>
+  <p>Herdr: <a href="https://herdr.dev/">home page</a>, <a href="https://herdr.dev/mobile/">phone apps</a>, <a href="https://github.com/herdrdev/herdr-app">app repository</a>, <a href="https://github.com/herdrdev/herdr-app/blob/master/docs/security.md">security and privacy</a>, <a href="https://github.com/herdrdev/herdr-core">herdr-core</a> and the <a href="https://herdr.dev/docs/session-state/">terminal app’s session docs</a>. This page describes released versions: app 0.1.21 and core 0.1.23. Hivemind: <a href={link('guide/')}>the guide</a> and <a href={repo}>source</a>. We read the docs and code of both; we did not benchmark one against the other.</p>
+  <p>Something out of date? <a href={`${repo}/issues/new`}>Open an issue</a> and we will fix it.</p>
+</Article>

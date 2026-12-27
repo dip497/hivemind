@@ -10,6 +10,10 @@ files. The guide's pages live outside `site/`, in `guide/` at the top of the rep
 Markdown (`/guide/<page>.md`). Last, `scripts/seo-files.mjs` writes `robots.txt` and a
 `sitemap.xml` of every built page into `dist/`, and copies both `llms` files to the root.
 
+A blog post is a page in `src/pages/blog/<slug>/` and an entry in `src/data/posts.ts`; the list page
+and the feed (`/blog/rss.xml`) read that file. What the site says about Herdr is in
+`src/data/herdr.ts`, for the home page and the comparison both.
+
 ## Local development
 
 Requires Node 22.19 or newer.

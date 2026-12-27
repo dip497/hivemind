@@ -1,0 +1,8 @@
+---
+// A command to copy, in an article.
+const { code } = Astro.props as { code: string };
+---
+<div class="command">
+  <pre><code>{code}</code></pre>
+  <button type="button" class="copy" data-copy={code} aria-label="Copy the command">Copy</button>
+</div>

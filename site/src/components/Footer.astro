@@ -1,0 +1,63 @@
+---
+// The footer of every page, the home page included.
+import { HIVEHUB } from '../hivehub';
+import { link, repo } from '../lib/site';
+
+const columns: [string, [string, string][]][] = [
+  ['Product', [
+    ['Download', link('download/')],
+    ['Plugins on HiveHub', HIVEHUB],
+    ['Release notes', link('guide/changelog/')],
+    ['Brand', link('brand/')],
+  ]],
+  ['Compare', [
+    ['Hivemind vs Herdr', link('compare/herdr/')],
+    ['All apps compared', link('compare/')],
+  ]],
+  ['Learn', [
+    ['Run multiple Claude Code agents', link('run-multiple-claude-code-agents/')],
+    ['Claude Code and Codex together', link('claude-code-and-codex/')],
+    ['Guide', link('guide/')],
+    ['FAQ', link('guide/faq/')],
+    ['Blog', link('blog/')],
+  ]],
+  ['Project', [
+    ['GitHub', repo],
+    ['Trust and privacy', link('guide/security-and-privacy/')],
+    ['For agents', link('guide/docs-for-agents/')],
+  ]],
+];
+---
+<footer class="sf">
+  <div class="sf-in">
+    <p class="sf-say">Hivemind is a free, open-source desktop app for running coding agents side by side. MIT licensed.</p>
+    <nav aria-label="Footer">
+      {columns.map(([name, links]) => (
+        <div>
+          <h2>{name}</h2>
+          <ul>{links.map(([label, href]) => <li><a href={href}>{label}</a></li>)}</ul>
+        </div>
+      ))}
+    </nav>
+  </div>
+</footer>
+
+<style>
+  .sf{border-top:1px solid var(--line);margin-top:96px;padding:48px 0 56px;font-size:14px;line-height:1.5;color:var(--fg2)}
+  .sf-in{max-width:1240px;margin:0 auto;padding:0 32px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.6fr);gap:40px 64px}
+  .sf-say{margin:0;max-width:34ch}
+  nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:32px 24px}
+  .sf h2{font-size:14px;line-height:1.5;letter-spacing:0;font-weight:600;color:var(--fg);max-width:none}
+  ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px}
+  .sf a{display:inline-block;padding:4px 0;color:var(--fg2);text-decoration:none}
+  @media (hover:hover) and (pointer:fine){ .sf a:hover{color:var(--fg);text-decoration:underline;text-underline-offset:3px} }
+  @media (max-width:900px){ .sf-in{grid-template-columns:minmax(0,1fr)} }
+  @media (max-width:640px){
+    .sf{margin-top:64px}
+    .sf-in{padding:0 16px}
+    nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+    /* Phones: rows tall enough for a thumb. */
+    ul{gap:0}
+    .sf a{padding:10px 0}
+  }
+</style>

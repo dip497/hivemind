@@ -32,8 +32,6 @@ function resolve(path, root) {
  */
 export function answerFor(url, root) {
   const [path, query] = (url || "/").split("?");
-  // /download is the short URL people share; the section that downloads it lives on the home page.
-  if (/^\/download\/?$/.test(path)) return { status: 302, location: "/#download", cache: "public, max-age=300" };
   const moved = redirectFor(url);
   if (moved) return { status: 301, location: moved, cache: "public, max-age=86400" };
   // A download link is sent on to the current release, so it never names a version.

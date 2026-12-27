@@ -18,9 +18,9 @@ body{width:1200px;height:630px;overflow:hidden;background:oklch(0.165 0.004 250)
   box-shadow:0 30px 80px rgba(0,0,0,.55);overflow:hidden}
 .shot img{display:block;width:100%}
 .shot::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,oklch(0.165 0.004 250 / .35),transparent 30%)}
-.copy{position:absolute;left:72px;top:72px;width:560px;height:486px;display:flex;flex-direction:column}
+.copy{position:absolute;left:72px;top:72px;width:500px;height:486px;display:flex;flex-direction:column}
 .brand{display:flex;align-items:center;gap:14px;font-size:30px;font-weight:600;letter-spacing:-.02em}
-h1{margin-top:auto;font-size:62px;line-height:1.02;letter-spacing:-.04em;font-weight:600}
+h1{margin-top:auto;font-size:58px;line-height:1.02;letter-spacing:-.04em;font-weight:600}
 h1 span{color:oklch(0.62 0.006 250)}
 p{margin-top:26px;font-size:25px;line-height:1.35;color:oklch(0.80 0.005 250);max-width:30ch}
 </style></head><body>
@@ -32,7 +32,7 @@ p{margin-top:26px;font-size:25px;line-height:1.35;color:oklch(0.80 0.005 250);ma
     <path d="M5.60 11.30 Q6.46 10.80 7.32 11.30 L10.97 13.40 Q11.83 13.90 11.83 14.89 L11.83 19.11 Q11.83 20.10 10.97 20.60 L7.32 22.70 Q6.46 23.20 5.60 22.70 L1.95 20.60 Q1.09 20.10 1.09 19.11 L1.09 14.89 Q1.09 13.90 1.95 13.40 Z" fill="currentColor" opacity=".4"/>
     <path d="M16.68 11.30 Q17.54 10.80 18.40 11.30 L22.05 13.40 Q22.91 13.90 22.91 14.89 L22.91 19.11 Q22.91 20.10 22.05 20.60 L18.40 22.70 Q17.54 23.20 16.68 22.70 L13.03 20.60 Q12.17 20.10 12.17 19.11 L12.17 14.89 Q12.17 13.90 13.03 13.40 Z" fill="currentColor" opacity=".4"/>
   </svg>Hivemind</div>
-  <h1><span>Your agents build</span> the workspace they work in.</h1>
+  <h1><span>Every coding agent</span> on one canvas you can share.</h1>
   <p>Claude Code, Codex and every coding agent, side by side.</p>
 </div>
 </body></html>`;

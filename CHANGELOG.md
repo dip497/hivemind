@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- The website has a new home page, a download page (`/download/` used to jump to the home page), a comparison with Herdr, two how-to pages for running several agents, and a blog with a feed. The comparison of other apps is checked again and covers eight.
+
 ## [2026.12.4] — 2026-12-18
 
 - Fixed: tiles waiting on you no longer keep the GPU busy. The "needs you" mark now pulses in steps, so 12 agents waiting on a prompt cost ~14% CPU instead of ~42% with the window idle.

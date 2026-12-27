@@ -1,0 +1,51 @@
+---
+import Article from '../../layouts/Article.astro';
+import Command from '../../components/Command.astro';
+import Questions from '../../components/Questions.astro';
+import { heroStill } from '../../lib/hero-images';
+import { link } from '../../lib/site';
+
+// The hero's still: the moving version is 3.7 MB and belongs on the home page only.
+const still = await heroStill();
+const sizes = '(max-width: 640px) calc(100vw - 32px), 760px';
+const questions = [
+  { q: 'Can Claude Code and Codex work on the same project?', a: 'Yes. They are separate command-line programs and can run at the same time. Let only one of them edit a folder, or give each its own git worktree.' },
+  { q: 'Can Claude Code start Codex by itself?', a: 'Inside Hivemind, yes. Every agent has the hive ctl command, so Claude Code can start a Codex agent, give it a task and read its reply. You see both terminals.' },
+  { q: 'Do I need both subscriptions?', a: 'You need whatever each agent needs on its own: an Anthropic account or key for Claude Code, and an OpenAI one for Codex. Hivemind is free and adds no account.' },
+];
+const review = `hive ctl spawn --agent codex --prompt "Review the current diff. List concrete bugs with file and line. Do not edit."
+hive ctl read <tile> --timeout 90s`;
+const both = `git worktree add ../my-project-worktrees/try-claude -b try-claude
+git worktree add ../my-project-worktrees/try-codex -b try-codex`;
+---
+<Article
+  title="How to use Claude Code and Codex together"
+  description="Three ways to use Claude Code and Codex on one project: one builds and the other reviews, both try the same task, or split the work. With commands."
+  heading="How to use Claude Code and Codex together" published="2026-12-27" questions={questions}>
+  <p class="short">Let one build and the other review. Claude Code writes the change, Codex reads the diff with fresh eyes, and Claude Code fixes what it finds. Give each its own git worktree whenever both of them write.</p>
+
+  <h2 id="review">One builds, the other reviews</h2>
+  <p>This is the easiest place to start, because only one agent edits files. By hand: let Claude Code finish, then open Codex in the same folder and ask it to review the uncommitted changes.</p>
+  <p>In Hivemind, Claude Code can ask for the review itself:</p>
+  <Command code={review} />
+  <p><code>spawn</code> prints the new tile’s id, and <code>read</code> waits for the reply; run it again if Codex is still working. Codex appears beside Claude Code, so you can watch it or step in. If Codex asks for permission, that question comes to you.</p>
+
+  <h2 id="same">Both try the same task</h2>
+  <p>For a hard bug or an open design question, give both the same prompt on separate branches and keep the better result.</p>
+  <Command code={both} />
+  <p>Start one agent in each folder. When both finish and have committed their work, compare them with <code>git diff try-claude..try-codex</code>.</p>
+
+  <h2 id="split">Split the work</h2>
+  <p>Give each agent tasks that touch different files, each in its own worktree. <a href={link('run-multiple-claude-code-agents/')}>Running multiple agents in parallel</a> covers the setup, and it is the same for Codex.</p>
+
+  <h2 id="run">Run them side by side</h2>
+  <p>Two terminal windows are enough for two agents. With more, use something that shows which one is waiting. Hivemind puts both on one canvas, each in its real terminal, with the diff beside them.</p>
+  <picture>
+    <source type="image/avif" srcset={still.avif} sizes={sizes} />
+    <img src={still.src} srcset={still.webp} sizes={sizes} width={still.width} height={still.height} loading="lazy" decoding="async"
+      alt="Claude Code, Codex, opencode and Pi, each in its own terminal on one Hivemind canvas." />
+  </picture>
+
+  <Questions questions={questions} />
+  <div class="cta"><a class="btn" href={link('download/')}>Download Hivemind</a><a href={link('guide/agent-workflows/')}>Coordinate agents</a></div>
+</Article>
