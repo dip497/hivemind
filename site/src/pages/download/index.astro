@@ -8,7 +8,7 @@ import { download, install, installPs, link, repo } from '../../lib/site';
 const questions = [
   { q: 'Is the download free?', a: 'Yes. Hivemind is open source under the MIT license and needs no account.' },
   { q: 'Does it include Claude Code or Codex?', a: 'No. Install the agents you want and sign in to them as usual. Hivemind finds them when it starts.' },
-  { q: 'How do I update?', a: 'The app tells you when a new release is out and installs it when you say so. Your agents keep running through the update.' },
+  { q: 'How do I update?', a: 'The app tells you when a new release is out and installs it when you say so. An agent in the middle of a turn finishes it, and agents that can resume come back in the same conversation. A command still running in a terminal, such as a dev server, stops; the app names it first.' },
 ];
 ---
 <Article

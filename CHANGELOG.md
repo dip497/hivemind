@@ -9,7 +9,7 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
-- The website has a new home page, a download page (`/download/` used to jump to the home page), a comparison with Herdr, two how-to pages for running several agents, and a blog with a feed. The comparison of other apps is checked again and lists nine.
+- The website has a new home page, a download page (`/download/` used to jump to the home page), a comparison with Herdr, two how-to pages for running several agents, and a blog with a feed. The comparison of other apps is checked again and covers eight.
 
 ## [2026.12.4] — 2026-12-18
 

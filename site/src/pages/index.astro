@@ -227,7 +227,7 @@ const code: Record<string, [string, string][]> = {
         </div>
         <div>
           <dt>Close the app, keep them going</dt>
-          <dd>Agents run in a background process, through updates too. Quitting asks before it stops any. <a href={link('guide/background-process/')}>What is kept</a></dd>
+          <dd>Agents run in a background process, so closing the window stops nothing. Quitting asks before it stops any. <a href={link('guide/background-process/')}>What is kept</a></dd>
         </div>
         <div>
           <dt>Reboot, and pick up again</dt>
@@ -329,7 +329,7 @@ const code: Record<string, [string, string][]> = {
     <div class="px" aria-hidden="true"><i style="--x:-26;--y:4"></i><i class="r" style="--x:-28;--y:8"></i><i style="--x:29;--y:16"></i><i class="a" style="--x:26;--y:5"></i><i style="--x:-29;--y:3"></i><i class="b" style="--x:27;--y:1"></i><i style="--x:-29;--y:8"></i><i class="r" style="--x:-28;--y:12"></i><i style="--x:-27;--y:15"></i><i class="a" style="--x:20;--y:3"></i><i style="--x:-26;--y:16"></i><i class="b" style="--x:-22;--y:1"></i><i style="--x:-28;--y:11"></i><i class="r" style="--x:-20;--y:2"></i><i style="--x:23;--y:3"></i><i class="a" style="--x:-3;--y:2"></i></div>
     <div class="wrap">
       <div class="head reveal center">
-        <h2 id="plugins-h">Ask for a tool. It lands on the canvas, and stays up to date.</h2>
+        <h2 id="plugins-h">Ask for a tool or a widget. It lands on the canvas.</h2>
       </div>
       <div class="bento">
         <article class="b-card b-tool reveal">
@@ -340,11 +340,11 @@ const code: Record<string, [string, string][]> = {
         <article class="b-card b-steps reveal">
           <p class="b-k">How one is made</p>
           <ol>
-            <li><span>You</span>“A tool for the release checklist.”</li>
-            <li><span>Agent</span><code>hive plugins new tool release</code> writes a starter and its <code>PROMPT.md</code>.</li>
+            <li><span>You</span>“A widget for the release checklist.”</li>
+            <li><span>Agent</span><code>hive plugins new widget release</code> writes a starter and its <code>PROMPT.md</code>.</li>
             <li><span>Agent</span>Fills it in, installs it, and updates it as the work moves.</li>
           </ol>
-          <a href={link('guide/tool-plugins/')}>Make a tool</a>
+          <a href={link('guide/widgets/')}>Make a widget</a>
         </article>
         {widgets.map((w) => (
           <article class="b-card b-widget reveal">
@@ -361,7 +361,7 @@ const code: Record<string, [string, string][]> = {
     <div class="px" aria-hidden="true"><i style="--x:-20;--y:2"></i><i class="r" style="--x:12;--y:1"></i><i style="--x:26;--y:3"></i><i class="g" style="--x:-26;--y:9"></i><i style="--x:0;--y:3"></i><i class="v" style="--x:29;--y:3"></i><i style="--x:-26;--y:16"></i><i class="r" style="--x:26;--y:12"></i><i style="--x:29;--y:7"></i><i class="g" style="--x:-3;--y:3"></i><i style="--x:27;--y:11"></i><i class="v" style="--x:-12;--y:3"></i><i style="--x:24;--y:1"></i><i class="r" style="--x:-29;--y:11"></i><i style="--x:-29;--y:12"></i><i class="g" style="--x:-7;--y:1"></i></div>
     <div class="wrap split rev">
       <div class="head reveal">
-        <h2 id="api-h">Everything you can click, an agent can call.</h2>
+        <h2 id="api-h">Almost everything you can click, an agent can call.</h2>
         <p class="sub"><code>hive ctl</code> is on every agent's PATH, so agents start agents, read their replies and open tools. Your own scripts get the same API, with a token you can take back.</p>
         <ul class="ticks">
           <li>Agents run agents: fan out, pipe, gather.</li>
