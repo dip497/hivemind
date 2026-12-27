@@ -146,8 +146,7 @@ const meanings: Record<string, string> = {
       <section class="sec" id="colour">
         <h2>Graphite everywhere, colour only where it means something.</h2>
         <p class="intro">Signal is the default palette: neutral surfaces in one hue family, and the
-          few colours that remain are meanings. Every swatch below is read from the app's stylesheet,
-          with the app's own note beside it.</p>
+          few colours that remain are meanings. Every swatch below is read from the app's stylesheet.</p>
 
         {[["Surfaces", groups.surfaces, "DARKEST TO LIGHTEST"], ["Text", groups.text, "THREE TIERS"],
           ["Brand", groups.brand, "QUIET ON PURPOSE"], ["Semantic", groups.semantic, "FOUR MEANINGS"]].map(([name, list, tag]) => (
@@ -272,7 +271,7 @@ const meanings: Record<string, string> = {
 
 <style>
   .bp { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; max-width: var(--w);
-    margin: 0 auto; padding: 0 28px 80px; }
+    margin: 0 auto; padding: 0 32px 80px; }
   @media (max-width: 1000px) { .bp { grid-template-columns: minmax(0, 1fr); gap: 0 } .toc { display: none } }
 
   .toc { position: sticky; top: 84px; align-self: start; padding-top: 48px; }
@@ -306,7 +305,7 @@ const meanings: Record<string, string> = {
   .intro, .body { margin-top: 18px; font-size: 16px; line-height: 1.6; color: var(--fg3); max-width: 64ch; text-wrap: pretty; }
   .sec code { font-family: var(--f-m); font-size: .92em; color: var(--fg2); overflow-wrap: anywhere; }
 
-  .sub { display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+  .sub { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; max-width: none;
     margin: 48px 0 20px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
   .sub h3 { margin: 0; font-size: var(--t-sub); font-weight: 600; letter-spacing: var(--tr-sub); color: var(--fg); }
   .tag { font-family: var(--f-m); font-size: 10.5px; letter-spacing: .08em; color: var(--fg3); }
@@ -336,9 +335,10 @@ const meanings: Record<string, string> = {
   .t-mono { margin: 0; font-family: var(--f-m); font-size: 12.5px; color: var(--fg2); font-variant-numeric: tabular-nums }
   .t-caption { margin: 0; font-family: var(--f-m); font-size: 11px; letter-spacing: .04em; color: var(--fg3) }
 
+  /* Each swatch draws its own hairline, so a short last row leaves no filled gap. */
   .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1px;
-    background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .sw { margin: 0; background: var(--bg); padding: 14px; }
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .sw { margin: 0; padding: 14px; box-shadow: 0 0 0 1px var(--line); }
   .sw-chip { height: 56px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
   .sw figcaption { margin-top: 10px; display: flex; flex-direction: column; gap: 3px; }
   .sw b { font-family: var(--f-m); font-size: 12px; font-weight: 500; color: var(--fg2); }
@@ -401,6 +401,7 @@ const meanings: Record<string, string> = {
     .st-spec { text-align: left }
   }
 
-  .anno { margin-top: 14px; font-family: var(--f-m); font-size: 11.5px; line-height: 1.6; color: var(--fg3);
+  p + .grid2, p + .spec-table { margin-top: 20px; }
+  .anno { margin-top: 14px; font-size: 13px; line-height: 1.6; color: var(--fg3);
     max-width: 70ch; }
 </style>

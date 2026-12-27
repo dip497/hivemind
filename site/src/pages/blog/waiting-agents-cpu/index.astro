@@ -1,7 +1,7 @@
 ---
 import Article from '../../../layouts/Article.astro';
 import { post } from '../../../data/posts';
-import { repo } from '../../../lib/site';
+import { link, repo } from '../../../lib/site';
 const { title, headline, description, published } = post('waiting-agents-cpu');
 ---
 <Article title={title} description={description} heading={headline} published={published} kind="BlogPosting" under={[['Blog', 'blog/']]}>
@@ -27,7 +27,7 @@ const { title, headline, description, published } = post('waiting-agents-cpu');
 
   <h2 id="fix">Two changes</h2>
   <p>First, Neel Bhatt made the pulse <a href={`${repo}/pull/321`}>move in steps</a>, about four changes a second instead of one per frame. It looks nearly the same and costs about a third as much.</p>
-  <p>Then we asked why it should pulse forever. Now it <a href={`${repo}/pull/322`}>pulses three times and stays lit</a>. You still see an agent start waiting, and once the mark settles it has nothing left to redraw.</p>
+  <p>Then we asked why it should pulse forever. Now it <a href={`${repo}/pull/322`}>pulses three times and stays lit</a>. You still see an agent start waiting, and once the mark settles it has nothing left to redraw, which is the last row of the table.</p>
   <p>Both shipped in 2026.12.4 on 18 December.</p>
 
   <h2 id="lesson">What to check in your own app</h2>
@@ -36,4 +36,5 @@ const { title, headline, description, published } = post('waiting-agents-cpu');
     <li>Measure the GPU process as well as the renderer. Here it was most of the cost.</li>
     <li>Measure the idle state with many items on screen. Here the cost grew with every waiting tile.</li>
   </ul>
+  <div class="cta"><a class="btn" href={link('download/')}>Download Hivemind</a><a href={link('blog/')}>More from the blog</a></div>
 </Article>

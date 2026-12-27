@@ -4,7 +4,7 @@
  * It writes the head's dates and structured data from what it is given, so a page is its words.
  */
 import Shell from './Shell.astro';
-import { address, crumbData, faqData, jsonLd, link, longDate, pageData, type Question } from '../lib/site';
+import { crumbData, faqData, jsonLd, link, longDate, pageData, type Question } from '../lib/site';
 
 interface Props {
   title: string;
@@ -18,11 +18,11 @@ interface Props {
   questions?: Question[];
 }
 const { title, description, heading, published, updated = published, kind = 'Article', under = [], questions = [] } = Astro.props;
-const path = Astro.url.pathname.replace(/^\/|\/$/g, '');
-const page = address(`${path}/`);
+// The path already has the site's folder in it, so this is not address()'s work.
+const page = new URL(Astro.url.pathname.replace(/\/?$/, '/'), Astro.site).href;
 const data = jsonLd([
   pageData(kind, page, { headline: heading, description, published, updated }),
-  crumbData([...under, [heading, `${path}/`]]),
+  crumbData(under, [heading, page]),
   ...(questions.length ? [faqData(page, questions)] : []),
 ]);
 const crumbs: [string, string][] = [['Hivemind', ''], ...under];
@@ -41,8 +41,8 @@ const crumbs: [string, string][] = [['Hivemind', ''], ...under];
   </article>
 </Shell>
 
-<!-- Global, under .art: the words come from the page through the slot, where scoped styles do not reach. -->
 <style is:global>
+  /* Global, under .art: the words come from the page through the slot, where scoped styles do not reach. */
   .wrap.art{padding-top:48px}
   .art header,.art .body > *{max-width:760px}
   .art .body > .wide{max-width:1080px}
@@ -50,8 +50,7 @@ const crumbs: [string, string][] = [['Hivemind', ''], ...under];
   .crumbs a{color:var(--fg2);text-decoration:none}
   .crumbs a:hover{text-decoration:underline;text-underline-offset:3px}
   .art h1{font-size:clamp(34px,4.6vw,56px);line-height:1.04;margin-top:16px}
-  .art .when{margin-top:16px;font-size:14px;color:var(--fg3)}
-  .art .short{margin-top:32px;font-size:clamp(18px,1.5vw,21px);line-height:1.5;color:var(--fg)}
+  .art .when{margin-top:16px;font-size:14px;color:var(--fg2)}
   .art h2{font-size:clamp(24px,2.4vw,32px);line-height:1.15;margin-top:64px;scroll-margin-top:80px}
   .art h3{font-size:19px;line-height:1.35;margin-top:32px}
   .art .body p,.art .body li{font-size:17px;line-height:1.65}
@@ -63,15 +62,15 @@ const crumbs: [string, string][] = [['Hivemind', ''], ...under];
   .art .body a:hover{text-decoration-color:var(--fg)}
   .art :not(pre) > code{font-size:.88em;color:var(--fg)}
   .art .command{display:flex;align-items:start;gap:8px;margin-top:16px;padding:8px;border:1px solid var(--line2);border-radius:8px;background:var(--bg2)}
-  .art pre{flex:1;min-width:0;margin:0;padding:6px 8px;overflow-x:auto;font:14px/1.7 var(--f-m);color:var(--fg)}
+  .art pre{flex:1;min-width:0;margin:0;padding:6px 8px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 var(--f-m);color:var(--fg)}
   .art .copy{flex-shrink:0;font:500 12px/1 var(--f-m);color:var(--fg2);background:var(--bg3);cursor:pointer;
     border:1px solid var(--line2);border-radius:5px;padding:11px}
   .art .copy[data-done]{color:var(--ok)}
-  @media (hover:hover) and (pointer:fine){ .art .copy:hover{color:var(--fg);border-color:var(--fg3)} }
+  @media (hover:hover) and (pointer:fine){ .art .copy:not([data-done]):hover{color:var(--fg);border-color:var(--fg3)} }
   .art .scroll{margin-top:24px;overflow-x:auto;border-block:1px solid var(--line2)}
   .art table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5}
   .art th,.art td{padding:14px 16px 14px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
-  .art tr:last-child > *{border-bottom:0}
+  .art tbody tr:last-child > *{border-bottom:0}
   .art thead th{color:var(--fg);font-weight:600}
   .art tbody th{color:var(--fg);font-weight:500}
   .art img{display:block;width:100%;height:auto;margin-top:32px;border:1px solid var(--line2);border-radius:10px}
@@ -82,13 +81,5 @@ const crumbs: [string, string][] = [['Hivemind', ''], ...under];
     .wrap.art{padding:28px 16px 0}
     .crumbs a{padding:8px 0;margin:-8px 0}
     .art .copy{padding:12px}
-    /* Phones: each row becomes a block that says whose cell is whose. */
-    .art table.stack,.art .stack tbody,.art .stack tr,.art .stack th,.art .stack td{display:block}
-    .art .stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-    .art .stack tr{padding:16px 0;border-bottom:1px solid var(--line)}
-    .art .stack tr:last-child{border-bottom:0}
-    .art .stack th,.art .stack td{padding:0;border:0}
-    .art .stack td{margin-top:8px}
-    .art .stack td::before{content:attr(data-of);display:block;font-size:13px;color:var(--fg3)}
   }
 </style>

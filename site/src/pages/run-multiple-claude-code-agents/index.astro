@@ -1,6 +1,7 @@
 ---
 import Article from '../../layouts/Article.astro';
 import Command from '../../components/Command.astro';
+import StackTable from '../../components/StackTable.astro';
 import Questions from '../../components/Questions.astro';
 import { link } from '../../lib/site';
 
@@ -10,7 +11,7 @@ const questions = [
   { q: 'Do parallel agents cost more?', a: 'Every session uses your Claude plan or API account separately, so three agents use it about three times as fast as one doing similar work. Hivemind itself is free.' },
   { q: 'Do the agents stop when I close the window?', a: 'In a plain terminal tab, yes. In tmux they keep running in the background, and in Hivemind they do too unless you choose to stop them as you quit.' },
 ];
-const where = ['Finding the one that waits', 'When you close the window'];
+const where = ['Where they run', 'Finding the one that waits', 'When you close the window'];
 const places = [
   ['Terminal tabs', 'You check each tab', 'Agents stop'],
   ['tmux', 'You check each pane, or script an alert', 'Agents keep running'],
@@ -34,6 +35,7 @@ git worktree remove ../my-project-worktrees/fix-login`;
   <p>Two agents in one folder will sooner or later edit the same file. A worktree is a second checkout of the same repository, so each agent has its own files and all the work stays in one git history.</p>
   <p>Claude Code can make one for you:</p>
   <Command code="claude --worktree fix-login" />
+  <p>That one lives in <code>.claude/worktrees/fix-login</code>, on a branch called <code>worktree-fix-login</code>.</p>
   <p>Or make it with git, which works for any agent:</p>
   <Command code={makeWorktree} />
   <p>A new worktree holds only what git tracks. Copy your <code>.env</code> and install dependencies there before the agent runs your tests.</p>
@@ -44,14 +46,7 @@ git worktree remove ../my-project-worktrees/fix-login`;
   <h2 id="watch">3. See which agent needs you</h2>
   <p>An agent waiting on a permission question does nothing until you answer. This is where most of the time goes once you have three or more, and where the tool you run them in matters.</p>
   <div class="scroll wide">
-    <table class="stack">
-      <thead><tr><th scope="col">Where they run</th>{where.map((w) => <th scope="col">{w}</th>)}</tr></thead>
-      <tbody>
-        {places.map(([place, ...cells]) => (
-          <tr><th scope="row">{place}</th>{cells.map((c, i) => <td data-of={where[i]}>{c}</td>)}</tr>
-        ))}
-      </tbody>
-    </table>
+    <StackTable columns={where} rows={places} />
   </div>
   <img src={link('shots/showcase/agents-by-state.webp')} width="800" height="500" loading="lazy" decoding="async"
     alt="Hivemind's Agents by state view: columns for agents that wait on you, that are working and that are ready." />
@@ -68,8 +63,9 @@ git worktree remove ../my-project-worktrees/fix-login`;
   <p>The <a href={link('guide/run-many-agents/')}>15-minute tutorial</a> does this with three agents.</p>
 
   <h2 id="merge">5. Review and merge one at a time</h2>
-  <p>Read each branch’s diff, run its tests, and merge it before you start on the next. Then bring the main branch into the ones still open, so conflicts show up early and small.</p>
+  <p>Ask each agent to commit its work first: a merge takes only what is committed. Then read each branch’s diff, run its tests, and merge it before you start on the next. Then bring the main branch into the ones still open, so conflicts show up early and small. For a worktree you made with git, run this in your main checkout:</p>
   <Command code={merge} />
+  <p>If Claude Code made it, merge <code>worktree-fix-login</code> and remove <code>.claude/worktrees/fix-login</code> instead.</p>
 
   <Questions questions={questions} />
 

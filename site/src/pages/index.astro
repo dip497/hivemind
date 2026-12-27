@@ -6,6 +6,7 @@ import { heroStill, HERO_SIZES } from '../lib/hero-images';
 import icons from '../generated/agent-icons.json';
 import tokens from '../generated/tokens.json';
 import Footer from '../components/Footer.astro';
+import StackTable from '../components/StackTable.astro';
 import Mark from '../components/Mark.astro';
 import { CHECKED, homeRows } from '../data/herdr';
 import { address, cardAlt as card, download as dl, faqData, install, installPs, jsonLd, link, longDate, repo, text } from '../lib/site';
@@ -277,7 +278,7 @@ const code: Record<string, [string, string][]> = {
             alt="The phone page's Home: a permission card for Editing Nav.tsx with Allow and Deny, above a list of agents." /></div>
           <div class="r-copy">
             <h3>On your phone</h3>
-            <p>Follow your agents and answer them from your phone's browser, through a <code>hive-net</code> server of yours.</p>
+            <p>Follow your agents and answer them from your phone's browser, through a network server of your own (<code>hive-net</code>).</p>
             <a href={link('guide/phone/')}>Set up the phone page</a>
           </div>
         </article>
@@ -334,16 +335,16 @@ const code: Record<string, [string, string][]> = {
         <article class="b-card b-tool reveal">
           <img src={link('shots/showcase/flaky-tests-tool.webp')} width="950" height="340" loading="lazy" decoding="async"
             alt="The Flaky tests tool on the canvas: five tests over 8 runs, two marked flaky, each with Ask an agent to fix." />
-          <div class="b-copy"><p class="b-k">Tool</p><p>A tile with the app's access, so it arrives switched off until you turn it on.</p></div>
+          <div class="b-copy"><p class="b-k">Tool</p><p>A tile with your access, so it arrives switched off until you turn it on.</p></div>
         </article>
         <article class="b-card b-steps reveal">
           <p class="b-k">How one is made</p>
           <ol>
-            <li><span>You</span>“A widget for the release checklist.”</li>
-            <li><span>Agent</span><code>hive plugins new widget release</code> writes a starter and its <code>PROMPT.md</code>.</li>
+            <li><span>You</span>“A tool for the release checklist.”</li>
+            <li><span>Agent</span><code>hive plugins new tool release</code> writes a starter and its <code>PROMPT.md</code>.</li>
             <li><span>Agent</span>Fills it in, installs it, and updates it as the work moves.</li>
           </ol>
-          <a href={link('guide/widgets/')}>Make a widget</a>
+          <a href={link('guide/tool-plugins/')}>Make a tool</a>
         </article>
         {widgets.map((w) => (
           <article class="b-card b-widget reveal">
@@ -389,7 +390,7 @@ const code: Record<string, [string, string][]> = {
     <div class="wrap">
       <div class="head reveal center">
         <h2 id="agents-h">Every coding agent, even the one that ships tomorrow.</h2>
-        <p class="sub">Install its CLI and it is on the board. For one Hivemind has never seen, your agent reads its <code>--help</code> and writes the file that teaches Hivemind to run it.</p>
+        <p class="sub">Install its CLI and it is on the canvas. For one Hivemind has never seen, your agent reads its <code>--help</code> and writes the file that teaches Hivemind to run it.</p>
       </div>
       <ul class="dock reveal" aria-label="Agents Hivemind finds on its own">
         {agents.map((a) => (
@@ -412,14 +413,7 @@ const code: Record<string, [string, string][]> = {
         <h2 id="vs-h">Hivemind or Herdr?</h2>
         <p class="sub">Both are free, open source and keep agents running when you close the window. They part ways on what surrounds the terminals.</p>
       </div>
-      <table class="vs">
-        <thead><tr><th scope="col"><span class="sr">What you want</span></th><th scope="col">Hivemind</th><th scope="col">Herdr</th></tr></thead>
-        <tbody>
-          {homeRows.map(([what, hivemind, herdr]) => (
-            <tr><th scope="row">{what}</th><td data-of="Hivemind">{hivemind}</td><td data-of="Herdr">{herdr}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      <StackTable class="vs" columns={['What you want', 'Hivemind', 'Herdr']} rows={homeRows} quietCorner />
       <p class="after">Checked on {longDate(CHECKED)}. <a href={link('compare/herdr/')}>Read the full Hivemind vs Herdr comparison</a>, or <a href={link('compare/')}>see seven other apps</a>.</p>
     </div>
   </section>
@@ -825,15 +819,9 @@ const code: Record<string, [string, string][]> = {
     .hero-act{margin-top:20px}
     .hero-act .btn{flex:1 1 auto}
     .band{padding:88px 0}
-    /* Phones: each row becomes a block that says whose cell is whose. */
-    .vs,.vs tbody,.vs tr,.vs th,.vs td{display:block}
-    .vs thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-    .vs tr{padding:18px 0;border-top:1px solid var(--line2)}
-    .vs th,.vs td{padding:0;border:0}
-    .vs td{margin-top:8px}
-    .vs td::before{content:attr(data-of);display:block;font-size:13px;color:var(--fg3)}
     /* Tall enough for a thumb. */
     .code-tabs button,.copy{padding-block:12px}
+    .mini{white-space:pre-wrap;overflow-wrap:anywhere}
     .head{margin-bottom:36px}
     .sub{font-size:16.5px}
     .fan{aspect-ratio:16/12.5}

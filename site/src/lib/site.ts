@@ -31,12 +31,13 @@ export const faqData = (page: string, questions: Question[]) => ({
   mainEntity: questions.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: text(a) } })),
 });
 
-/** The way to a page from the home page: [name, path] for each step, the page itself last. */
-export const crumbData = (steps: [string, string][]) => ({
+/** The way to a page from the home page: [name, path] for each step, then the page's own [name, address]. */
+export const crumbData = (steps: [string, string][], [name, item]: [string, string]) => ({
   '@type': 'BreadcrumbList',
-  itemListElement: [['Hivemind', ''] as [string, string], ...steps].map(([name, path], i) => ({
-    '@type': 'ListItem', position: i + 1, name, item: address(path),
-  })),
+  itemListElement: [
+    ...[['Hivemind', ''], ...steps].map(([step, path]) => ({ name: step, item: address(path) })),
+    { name, item },
+  ].map((step, i) => ({ '@type': 'ListItem', position: i + 1, ...step })),
 });
 
 export const pageData = (type: string, page: string, { headline, description, published, updated }: {

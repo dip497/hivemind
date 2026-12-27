@@ -1,6 +1,7 @@
 ---
 import Article from '../../../layouts/Article.astro';
 import Command from '../../../components/Command.astro';
+import StackTable from '../../../components/StackTable.astro';
 import Questions from '../../../components/Questions.astro';
 import { CHECKED, rows } from '../../../data/herdr';
 import { link, repo } from '../../../lib/site';
@@ -22,14 +23,7 @@ const questions = [
 
   <h2 id="table">Side by side</h2>
   <div class="scroll wide">
-    <table class="stack">
-      <thead><tr><th scope="col">What</th><th scope="col">Hivemind</th><th scope="col">Herdr</th></tr></thead>
-      <tbody>
-        {rows.map(([what, hivemind, herdr]) => (
-          <tr><th scope="row">{what}</th><td data-of="Hivemind">{hivemind}</td><td data-of="Herdr">{herdr}</td></tr>
-        ))}
-      </tbody>
-    </table>
+    <StackTable columns={['What', 'Hivemind', 'Herdr']} rows={rows} />
   </div>
 
   <h2 id="hivemind">Choose Hivemind when</h2>

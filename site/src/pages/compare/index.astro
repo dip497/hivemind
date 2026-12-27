@@ -160,7 +160,7 @@ const questions = [
 ];
 
 const structuredData = jsonLd([
-  crumbData([["Compared with other apps", "compare/"]]),
+  crumbData([], ["Compared with other apps", address("compare/")]),
   faqData(address("compare/"), questions),
 ]);
 ---
@@ -222,11 +222,11 @@ const structuredData = jsonLd([
   .cmp h2{font-size:22px;line-height:1.25;margin-top:40px}
   .cmp h2 + p{margin-top:10px;max-width:72ch}
   .cmp a{color:var(--fg);text-underline-offset:3px}
-  .hint{margin-top:32px;font-size:14px;color:var(--fg3)}
+  .hint{margin-top:32px;font-size:14px;color:var(--fg2)}
   .scroll{margin-top:12px;overflow-x:auto;border:1px solid var(--line);border-radius:8px}
   table{border-collapse:collapse;font-size:14px;line-height:1.45;min-width:1500px}
   th,td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
-  tr:last-child > *{border-bottom:0}
+  tbody tr:last-child > *{border-bottom:0}
   thead th{color:var(--fg);font-weight:600;font-size:15px;background:var(--bg2,transparent)}
   tbody th{color:var(--fg);font-weight:500;width:150px;position:sticky;left:0;background:var(--bg);z-index:1}
   thead th:first-child{position:sticky;left:0;background:var(--bg);z-index:1}

@@ -33,7 +33,7 @@ git worktree add ../my-project-worktrees/try-codex -b try-codex`;
   <h2 id="same">Both try the same task</h2>
   <p>For a hard bug or an open design question, give both the same prompt on separate branches and keep the better result.</p>
   <Command code={both} />
-  <p>Start one agent in each folder. When both finish, compare them with <code>git diff try-claude..try-codex</code>.</p>
+  <p>Start one agent in each folder. When both finish and have committed their work, compare them with <code>git diff try-claude..try-codex</code>.</p>
 
   <h2 id="split">Split the work</h2>
   <p>Give each agent tasks that touch different files, each in its own worktree. <a href={link('run-multiple-claude-code-agents/')}>Running multiple agents in parallel</a> covers the setup, and it is the same for Codex.</p>

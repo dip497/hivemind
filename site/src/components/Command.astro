@@ -3,6 +3,6 @@
 const { code } = Astro.props as { code: string };
 ---
 <div class="command">
-  <pre tabindex="0"><code>{code}</code></pre>
+  <pre><code>{code}</code></pre>
   <button type="button" class="copy" data-copy={code} aria-label="Copy the command">Copy</button>
 </div>
