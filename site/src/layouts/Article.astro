@@ -1,0 +1,94 @@
+---
+/**
+ * A page that is read from top to bottom: a comparison, a how-to, the download page, a blog post.
+ * It writes the head's dates and structured data from what it is given, so a page is its words.
+ */
+import Shell from './Shell.astro';
+import { address, crumbData, faqData, jsonLd, link, longDate, pageData, type Question } from '../lib/site';
+
+interface Props {
+  title: string;
+  description: string;
+  heading: string;
+  published: string;
+  updated?: string;
+  kind?: 'Article' | 'BlogPosting' | 'WebPage';
+  /** The pages between the home page and this one: [name, path]. */
+  under?: [string, string][];
+  questions?: Question[];
+}
+const { title, description, heading, published, updated = published, kind = 'Article', under = [], questions = [] } = Astro.props;
+const path = Astro.url.pathname.replace(/^\/|\/$/g, '');
+const page = address(`${path}/`);
+const data = jsonLd([
+  pageData(kind, page, { headline: heading, description, published, updated }),
+  crumbData([...under, [heading, `${path}/`]]),
+  ...(questions.length ? [faqData(page, questions)] : []),
+]);
+const crumbs: [string, string][] = [['Hivemind', ''], ...under];
+---
+<Shell title={title} description={description} type={kind === 'WebPage' ? 'website' : 'article'} published={published} updated={updated}>
+  <script slot="head" type="application/ld+json" set:html={data}></script>
+  <article class="wrap art">
+    <header>
+      <nav class="crumbs" aria-label="Breadcrumb">
+        {crumbs.map(([name, to], i) => <>{i > 0 && <span aria-hidden="true">/</span>}<a href={link(to)}>{name}</a></>)}
+      </nav>
+      <h1>{heading}</h1>
+      <p class="when">{kind === 'BlogPosting' ? 'Published' : 'Last checked'} <time datetime={updated}>{longDate(updated)}</time></p>
+    </header>
+    <div class="body"><slot /></div>
+  </article>
+</Shell>
+
+<!-- Global, under .art: the words come from the page through the slot, where scoped styles do not reach. -->
+<style is:global>
+  .wrap.art{padding-top:48px}
+  .art header,.art .body > *{max-width:760px}
+  .art .body > .wide{max-width:1080px}
+  .crumbs{display:flex;gap:8px;font-size:14px;color:var(--fg3)}
+  .crumbs a{color:var(--fg2);text-decoration:none}
+  .crumbs a:hover{text-decoration:underline;text-underline-offset:3px}
+  .art h1{font-size:clamp(34px,4.6vw,56px);line-height:1.04;margin-top:16px}
+  .art .when{margin-top:16px;font-size:14px;color:var(--fg3)}
+  .art .short{margin-top:32px;font-size:clamp(18px,1.5vw,21px);line-height:1.5;color:var(--fg)}
+  .art h2{font-size:clamp(24px,2.4vw,32px);line-height:1.15;margin-top:64px;scroll-margin-top:80px}
+  .art h3{font-size:19px;line-height:1.35;margin-top:32px}
+  .art .body p,.art .body li{font-size:17px;line-height:1.65}
+  .art .body p{margin-top:16px}
+  .art .body .short{font-size:clamp(18px,1.5vw,21px);line-height:1.5;margin-top:32px}
+  .art .body h3 + p{margin-top:8px}
+  .art .body ul,.art .body ol{display:grid;gap:8px;margin:16px 0 0;padding-left:24px}
+  .art .body a{color:var(--fg);text-underline-offset:3px;text-decoration-color:var(--fg3)}
+  .art .body a:hover{text-decoration-color:var(--fg)}
+  .art :not(pre) > code{font-size:.88em;color:var(--fg)}
+  .art .command{display:flex;align-items:start;gap:8px;margin-top:16px;padding:8px;border:1px solid var(--line2);border-radius:8px;background:var(--bg2)}
+  .art pre{flex:1;min-width:0;margin:0;padding:6px 8px;overflow-x:auto;font:14px/1.7 var(--f-m);color:var(--fg)}
+  .art .copy{flex-shrink:0;font:500 12px/1 var(--f-m);color:var(--fg2);background:var(--bg3);cursor:pointer;
+    border:1px solid var(--line2);border-radius:5px;padding:11px}
+  .art .copy[data-done]{color:var(--ok)}
+  @media (hover:hover) and (pointer:fine){ .art .copy:hover{color:var(--fg);border-color:var(--fg3)} }
+  .art .scroll{margin-top:24px;overflow-x:auto;border-block:1px solid var(--line2)}
+  .art table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5}
+  .art th,.art td{padding:14px 16px 14px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+  .art tr:last-child > *{border-bottom:0}
+  .art thead th{color:var(--fg);font-weight:600}
+  .art tbody th{color:var(--fg);font-weight:500}
+  .art img{display:block;width:100%;height:auto;margin-top:32px;border:1px solid var(--line2);border-radius:10px}
+  .art picture{display:block}
+  .art .cta{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:32px}
+  .art .body .cta .btn{color:var(--bg)}
+  @media (max-width:640px){
+    .wrap.art{padding:28px 16px 0}
+    .crumbs a{padding:8px 0;margin:-8px 0}
+    .art .copy{padding:12px}
+    /* Phones: each row becomes a block that says whose cell is whose. */
+    .art table.stack,.art .stack tbody,.art .stack tr,.art .stack th,.art .stack td{display:block}
+    .art .stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+    .art .stack tr{padding:16px 0;border-bottom:1px solid var(--line)}
+    .art .stack tr:last-child{border-bottom:0}
+    .art .stack th,.art .stack td{padding:0;border:0}
+    .art .stack td{margin-top:8px}
+    .art .stack td::before{content:attr(data-of);display:block;font-size:13px;color:var(--fg3)}
+  }
+</style>

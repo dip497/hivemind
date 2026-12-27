@@ -12,14 +12,14 @@ const still = await heroStill();
     <picture>
       <source type="image/avif" srcset={still.avif} sizes={HERO_SIZES} />
       <img src={still.src} srcset={still.webp} sizes={HERO_SIZES} width={still.width} height={still.height}
-        alt="Claude Code, Codex, OpenCode and Pi, each in its own terminal on one Hivemind board, over Raphael's School of Athens, with butterflies and Biscuit the dog asleep on a tile."
+        alt="Claude Code, Codex, opencode and Pi, each in its own terminal on one Hivemind board, over Raphael's School of Athens, with butterflies and Biscuit the dog asleep on a tile."
         fetchpriority="high" loading="eager" decoding="async" />
     </picture>
     <video muted playsinline loop preload="none" aria-hidden="true" tabindex="-1" width={still.width} height={still.height}></video>
   </div>
   <figcaption>
     <span>The School of Agents. Wallpaper: Raphael, <i>The School of Athens</i>, public domain.</span>
-    <button type="button" class="school-pause" aria-pressed="false" data-pause hidden>Pause</button>
+    <button type="button" class="school-pause" data-pause hidden>Pause</button>
   </figcaption>
 </figure>
 
@@ -68,7 +68,6 @@ const still = await heroStill();
     };
     const setPaused = (on: boolean) => {
       paused = on;
-      pause.setAttribute('aria-pressed', String(on));
       pause.textContent = on ? 'Play' : 'Pause';
       if (on) video.pause(); else play();
     };

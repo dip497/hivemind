@@ -1,0 +1,9 @@
+---
+// An article's questions. The page hands the same list to Article, for the structured data.
+import type { Question } from '../lib/site';
+const { questions } = Astro.props as { questions: Question[] };
+---
+<section>
+  <h2 id="questions">Questions</h2>
+  {questions.map(({ q, a }) => <><h3>{q}</h3><p set:html={a} /></>)}
+</section>
