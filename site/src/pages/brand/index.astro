@@ -5,10 +5,9 @@
  * canonical, this page vendors it, so the two cannot drift apart without a build noticing.
  */
 import Shell from "../../layouts/Shell.astro";
+import { link } from "../../lib/site";
 import { groups, resolve, source, tokenCount } from "../../lib/tokens";
 
-const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-const link = (p: string) => `${base}/${p}`;
 const title = "Design system — Hivemind";
 const description =
   "The tokens, type, status colours and motion Hivemind is built from — generated from the app's own stylesheet.";
@@ -27,7 +26,6 @@ const sections = [
 
 const spec = [
   ["STATUS", "Active"],
-  ["VERSION", "v0.1"],
   ["SURFACES", "app · site"],
   ["THEMES", "dark · light"],
   ["SOURCE", "renderer styles.css"],
@@ -37,14 +35,14 @@ const spec = [
 /** What each status means, in the app's own words, next to the token that paints it. */
 const meanings: Record<string, string> = {
   "color-status-working": "The agent is running. Near-white, because work in progress is not a call to action.",
-  "color-status-attention": "It stopped and asked you something. The one warm colour on screen.",
+  "color-status-attention": "It stopped and asked you something. Amber, so you see it before anything else.",
   "color-status-done": "It finished what it was asked to do.",
   "color-status-idle": "Alive, waiting, nothing owed.",
   "color-status-exited": "The process ended. Nothing is running.",
   "color-status-failed": "It ended badly, and the exit code says so.",
 };
 ---
-<Shell title={title} description={description} nav="brand">
+<Shell title={title} description={description}>
   <div class="bp">
     <!-- The contents: numbered, sticky, and the only navigation this page needs. -->
     <nav class="toc" aria-label="Sections">
@@ -56,7 +54,7 @@ const meanings: Record<string, string> = {
       </ol>
     </nav>
 
-    <main class="bp-main">
+    <div class="bp-main">
       <header class="bp-hero">
         <div>
           <h1>Built from the app, not beside it.</h1>
@@ -92,8 +90,8 @@ const meanings: Record<string, string> = {
           </article>
           <article class="card">
             <h4>The site</h4>
-            <p>Page rhythm, the classical plates, the catalog. It borrows the app's colour and motion
-              and adds nothing to them.</p>
+            <p>Page rhythm, articles and comparisons. It borrows the app's colour and motion
+              and adds no colours of its own.</p>
           </article>
         </div>
       </section>
@@ -107,9 +105,9 @@ const meanings: Record<string, string> = {
 
         <div class="sub"><h3>Lockups</h3><span class="tag">THREE FILES</span></div>
         <div class="marks">
-          <figure><div class="mark-tile"><img src={`${base}/mark.svg`} alt="The Hivemind mark on a dark ground" width="44" height="44" /></div><figcaption>mark.svg · on dark</figcaption></figure>
-          <figure><div class="mark-tile light"><img src={`${base}/mark-dark.svg`} alt="The Hivemind mark on a light ground" width="44" height="44" /></div><figcaption>mark-dark.svg · on light</figcaption></figure>
-          <figure><div class="mark-tile"><img src={`${base}/favicon.svg`} alt="The favicon" width="28" height="28" /></div><figcaption>favicon.svg · 28px and below</figcaption></figure>
+          <figure><div class="mark-tile"><img src={link("mark-dark.svg")} alt="The Hivemind mark on a dark ground" width="44" height="44" /></div><figcaption>mark-dark.svg · on dark</figcaption></figure>
+          <figure><div class="mark-tile light"><img src={link("mark.svg")} alt="The Hivemind mark on a light ground" width="44" height="44" /></div><figcaption>mark.svg · on light</figcaption></figure>
+          <figure><div class="mark-tile"><img src={link("favicon.svg")} alt="The favicon" width="28" height="28" /></div><figcaption>favicon.svg · 28px and below</figcaption></figure>
         </div>
         <p class="anno">Clearspace: one cell on every side. Never redraw the cells, never recolour
           the lit one to a status colour — amber means an agent needs you, and the mark must not
@@ -193,17 +191,17 @@ const meanings: Record<string, string> = {
         </div>
 
         <div class="dd">
-          <article class="do"><p class="dd-tag ok">DO</p><p>Keep amber for the agent that stopped
-            and asked. It is the only warm colour on screen, so it can be seen across a room.</p></article>
-          <article class="do"><p class="dd-tag no">DON'T</p><p>Borrow amber for a highlight, a hover
-            or a brand flourish. Every decorative use spends the signal.</p></article>
+          <article class="do"><p class="dd-tag ok">DO</p><p>In the app, keep amber for the agent
+            that stopped and asked, so it can be seen across a room.</p></article>
+          <article class="do"><p class="dd-tag no">DON'T</p><p>Borrow amber for a highlight or a
+            hover. Every decorative use in the app spends the signal.</p></article>
         </div>
       </section>
 
       <!-- 06 ─────────────────────────────────────────────────────────────── -->
       <section class="sec" id="surfaces">
         <h2>Hairlines, not shadows.</h2>
-        <p class="intro">Panels separate by a one-pixel rule and a step in surface colour, not by
+        <p class="intro">In the app, panels separate by a one-pixel rule and a step in surface colour, not by
           elevation. A dark app full of drop shadows reads as a dashboard; a dark app full of
           hairlines reads as an instrument.</p>
 
@@ -223,7 +221,7 @@ const meanings: Record<string, string> = {
       <section class="sec" id="motion">
         <h2>Motion is a state, not a flourish.</h2>
         <p class="intro">Two curves and three durations, all from the app. Something moves because it
-          is telling you it is running; when nothing is happening, nothing moves.</p>
+          has something to tell you; when nothing is happening, nothing moves.</p>
 
         <div class="sub"><h3>The vocabulary</h3><span class="tag">TWO CURVES · THREE DURATIONS</span></div>
         <div class="motion">
@@ -231,24 +229,22 @@ const meanings: Record<string, string> = {
             <div class="mo-row"><b>--{t.name}</b><code>{t.value}</code>{t.note && <span>{t.note}</span>}</div>
           ))}
         </div>
-        <p class="anno">A working agent pulses. An idle one is still. Reduced motion stops the pulse
+        <p class="anno">An agent that needs you pulses three times, then stays lit. A working one is still. Reduced motion stops the pulse
           and keeps the colour, because the colour is the information.</p>
       </section>
 
       <!-- 08 ─────────────────────────────────────────────────────────────── -->
       <section class="sec" id="imagery">
-        <h2>Marble on the page, the product in the frame.</h2>
-        <p class="intro">Five public-domain museum photographs (Met Open Access, CC0) sit behind the
-          site's sections, each chosen for the claim beside it. They never appear inside the product,
-          and they never carry text.</p>
+        <h2>The product is the picture.</h2>
+        <p class="intro">The home page opens on a board with Raphael's <i>The School of Athens</i>, which is in
+          the public domain, as its wallpaper. Every other picture is a screenshot of the app, its
+          views, its widgets or its tools. None of them carries the page's text.</p>
 
-        <div class="sub"><h3>How a photograph joins a dark page</h3><span class="tag">GRAIN THE ART</span></div>
-        <p class="body">Screen-blend it so the museum's black ground drops out, mask it away before
-          it reaches any text, and lay the noise <em>inside</em> the art rather than over the page.
-          Grain on the ground is what makes an image look pasted on.</p>
-        <p class="anno">Screenshots get the opposite treatment: one hairline, 8px radius, the width
-          of the section, no shadow and no perspective — so a dark screenshot stays continuous with
-          a dark page.</p>
+        <div class="sub"><h3>How a screenshot joins a dark page</h3><span class="tag">ONE HAIRLINE</span></div>
+        <p class="body">One hairline, a rounded corner and the full width of its column, so a dark
+          screenshot stays continuous with a dark page.</p>
+        <p class="anno">The home page alone goes further, where a picture stands for the whole app: its
+          boards sit on a soft shadow, and its views are fanned in perspective.</p>
       </section>
 
       <!-- 09 ─────────────────────────────────────────────────────────────── -->
@@ -270,14 +266,14 @@ const meanings: Record<string, string> = {
         <p class="anno">{tokenCount} custom properties are defined in the renderer; this page shows
           the ones a designer needs. The rest are structural.</p>
       </section>
-    </main>
+    </div>
   </div>
 </Shell>
 
 <style>
   .bp { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; max-width: var(--w);
     margin: 0 auto; padding: 0 28px 80px; }
-  @media (max-width: 1000px) { .bp { grid-template-columns: 1fr; gap: 0 } .toc { display: none } }
+  @media (max-width: 1000px) { .bp { grid-template-columns: minmax(0, 1fr); gap: 0 } .toc { display: none } }
 
   .toc { position: sticky; top: 84px; align-self: start; padding-top: 48px; }
   .toc-h { font-family: var(--f-m); font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
@@ -291,7 +287,7 @@ const meanings: Record<string, string> = {
 
   .bp-hero { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 56px; align-items: start;
     padding: 72px 0 80px; }
-  @media (max-width: 900px) { .bp-hero { grid-template-columns: 1fr } }
+  @media (max-width: 900px) { .bp-hero { grid-template-columns: minmax(0, 1fr) } }
   .bp h1 { font-size: var(--t-display); line-height: 1.0; letter-spacing: var(--tr-display); font-weight: 600;
     color: var(--fg); margin: 0; text-wrap: balance; }
   .lede { margin-top: 20px; font-size: 20px; line-height: 1.45; color: var(--fg2); max-width: 56ch; text-wrap: pretty; }
@@ -308,7 +304,7 @@ const meanings: Record<string, string> = {
   .sec h2 { font-size: var(--t-heading); line-height: 1.06; letter-spacing: var(--tr-heading); font-weight: 600;
     color: var(--fg); margin: 0; text-wrap: balance; }
   .intro, .body { margin-top: 18px; font-size: 16px; line-height: 1.6; color: var(--fg3); max-width: 64ch; text-wrap: pretty; }
-  .sec code { font-family: var(--f-m); font-size: .92em; color: var(--fg2); }
+  .sec code { font-family: var(--f-m); font-size: .92em; color: var(--fg2); overflow-wrap: anywhere; }
 
   .sub { display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
     margin: 48px 0 20px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
@@ -385,6 +381,7 @@ const meanings: Record<string, string> = {
   .copy { font: inherit; font-family: var(--f-m); font-size: 10.5px; color: var(--fg3); cursor: pointer;
     background: none; border: 1px solid var(--line2); border-radius: 5px; padding: 3px 9px; }
   .copy:hover { color: var(--fg) }
+  @media (max-width: 640px) { .copy { padding: 10px 12px } }
 
   /* A specimen table: the thing itself in the middle, its name and its spec beside it. */
   .rule { margin: 0 0 18px; font-size: 15px; line-height: 1.6; color: var(--fg3); max-width: 64ch; }
@@ -400,20 +397,10 @@ const meanings: Record<string, string> = {
   .dump-row > code:first-child { display: flex; align-items: center; gap: 9px; color: var(--fg2); }
   .dump-use { font-size: 12.5px; line-height: 1.5; color: var(--fg3); }
   @media (max-width: 900px) {
-    .st-head, .st-row, .dump-head, .dump-row { grid-template-columns: 1fr; gap: 8px }
+    .st-head, .st-row, .dump-head, .dump-row { grid-template-columns: minmax(0, 1fr); gap: 8px }
     .st-spec { text-align: left }
   }
 
   .anno { margin-top: 14px; font-family: var(--f-m); font-size: 11.5px; line-height: 1.6; color: var(--fg3);
     max-width: 70ch; }
 </style>
-
-<script is:inline>
-  for (const b of document.querySelectorAll(".copy")) {
-    b.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; }
-      catch { b.textContent = "Press ⌘C"; }
-      setTimeout(() => { b.textContent = "Copy"; }, 1400);
-    });
-  }
-</script>

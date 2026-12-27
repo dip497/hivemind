@@ -1,0 +1,39 @@
+---
+import Article from '../../../layouts/Article.astro';
+import { post } from '../../../data/posts';
+import { repo } from '../../../lib/site';
+const { title, headline, description, published } = post('waiting-agents-cpu');
+---
+<Article title={title} description={description} heading={headline} published={published} kind="BlogPosting" under={[['Blog', 'blog/']]}>
+  <p class="short">Twelve agents sat waiting for an answer, the window was idle, and Hivemind still used 43% CPU. The cause was one small pulsing mark on a frosted tile.</p>
+
+  <h2 id="cause">A small animation with a big bill</h2>
+  <p>When an agent needs you, its tile shows a “needs you” mark. The mark pulsed with Tailwind’s <code>animate-pulse</code>, which eases opacity on every frame.</p>
+  <p>That is usually cheap. But the mark sits in the header of a tile with a <code>backdrop-filter</code> blur, and changing it made the browser blur the whole tile again. Twelve waiting agents meant twelve tiles blurred on every frame, for as long as nobody answered.</p>
+
+  <h2 id="numbers">What we measured</h2>
+  <p>A built app on an M-series Mac, with glass on (blur 14), a still wallpaper and twelve Claude tiles waiting on the trust prompt. Each figure is the mean of two 16-second samples.</p>
+  <div class="scroll" role="region" aria-label="CPU use of each version" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Mark</th><th scope="col">GPU process</th><th scope="col">Renderer</th><th scope="col">Total</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Pulsing every frame</th><td>35.2%</td><td>7.2%</td><td>42.8%</td></tr>
+        <tr><th scope="row">Pulsing in steps</th><td>7.9%</td><td>5.4%</td><td>15.0%</td></tr>
+        <tr><th scope="row">Not pulsing</th><td>2.1%</td><td>2.7%</td><td>7.3%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The total is more than the two columns together, because the app runs other processes too.</p>
+
+  <h2 id="fix">Two changes</h2>
+  <p>First, Neel Bhatt made the pulse <a href={`${repo}/pull/321`}>move in steps</a>, about four changes a second instead of one per frame. It looks nearly the same and costs about a third as much.</p>
+  <p>Then we asked why it should pulse forever. Now it <a href={`${repo}/pull/322`}>pulses three times and stays lit</a>. You still see an agent start waiting, and once the mark settles it has nothing left to redraw.</p>
+  <p>Both shipped in 2026.12.4 on 18 December.</p>
+
+  <h2 id="lesson">What to check in your own app</h2>
+  <ul>
+    <li>Look for endless animations inside anything with <code>backdrop-filter</code>.</li>
+    <li>Measure the GPU process as well as the renderer. Here it was most of the cost.</li>
+    <li>Measure the idle state with many items on screen. Here the cost grew with every waiting tile.</li>
+  </ul>
+</Article>
