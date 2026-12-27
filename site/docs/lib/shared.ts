@@ -9,11 +9,11 @@ export const docsUrl = `${siteUrl}${basePath}`;
 export const validatedFor = '2026.10.3';
 
 export const repoUrl = 'https://github.com/dip497/hivemind';
-export const downloadUrl = `${siteUrl}/download`;
+export const downloadUrl = `${siteUrl}/download/`;
 
 /** The picture a link to any guide page shows when it is shared: the website's own card. */
 export const ogImage = `${siteUrl}/shots/og.jpg`;
-export const cardAlt = `${appName}: your agents build the workspace they work in`;
+export const cardAlt = `${appName}: every coding agent on one canvas you can share`;
 
 /**
  * A guide page's one address, in full, with the trailing slash the export gives every page.

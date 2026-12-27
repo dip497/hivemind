@@ -1,0 +1,44 @@
+---
+import Article from '../../layouts/Article.astro';
+import Command from '../../components/Command.astro';
+import Questions from '../../components/Questions.astro';
+import { HIVEHUB } from '../../hivehub';
+import { download, install, installPs, link, repo } from '../../lib/site';
+
+const questions = [
+  { q: 'Is the download free?', a: 'Yes. Hivemind is open source under the MIT license and needs no account.' },
+  { q: 'Does it include Claude Code or Codex?', a: 'No. Install the agents you want and sign in to them as usual. Hivemind finds them when it starts.' },
+  { q: 'How do I update?', a: 'The app tells you when a new release is out and installs it when you say so. Your agents keep running through the update.' },
+];
+---
+<Article
+  title="Download Hivemind for Linux, macOS and Windows"
+  description="Download Hivemind free: one command installs the desktop app and the hive command on Linux, macOS (Apple Silicon) or Windows. Direct files and requirements."
+  heading="Download Hivemind" published="2026-12-27" kind="WebPage" questions={questions}>
+  <p class="short">One command installs the desktop app and the <code>hive</code> command. Free, open source, no account.</p>
+
+  <h2 id="unix">Linux and macOS</h2>
+  <Command code={install} />
+  <p>For Linux x86_64 and macOS 13 or later on Apple Silicon. The Mac app is not signed by Apple; the installer clears the quarantine mark.</p>
+
+  <h2 id="windows">Windows</h2>
+  <Command code={installPs} />
+  <p>For Windows x64, in PowerShell. Each release is built and checked automatically but is not yet tested on real hardware, so <a href={`${repo}/issues`}>tell us what breaks</a>.</p>
+
+  <h2 id="files">Or take a file</h2>
+  <ul>
+    <li>Linux: <a href={download('linux')}>AppImage</a>, or <a href={download('cli-linux-x86_64')}>only the hive command</a> (<a href={download('cli-linux-arm64')}>arm64</a>)</li>
+    <li>macOS: <a href={download('macos')}>the app</a>, or <a href={download('cli-macos-arm64')}>only the hive command</a></li>
+    <li>Windows: <a href={download('windows')}>the app</a>, or <a href={download('cli-windows-x64')}>only the hive command</a></li>
+  </ul>
+  <p>An Intel Mac has no ready-made build; <a href={link('guide/install/')}>build it from source</a>. See the <a href={download('notes')}>release notes</a>.</p>
+
+  <h2 id="after">After you install</h2>
+  <ol>
+    <li>Open a project: <code>cd ~/my-project && hivemind .</code></li>
+    <li><a href={link('guide/getting-started/')}>Run your first agent</a>.</li>
+    <li>Add views, widgets and tools from <a href={HIVEHUB}>HiveHub</a>, or ask your agent to write one.</li>
+  </ol>
+
+  <Questions questions={questions} />
+</Article>

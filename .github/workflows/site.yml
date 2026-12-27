@@ -52,7 +52,7 @@ jobs:
       - name: The service answers
         run: |
           url=$(gcloud run services describe hivemind-site --region europe-west1 --format='value(status.url)')
-          for path in / /guide/ /guide/llms.txt; do
+          for path in / /download/ /guide/ /guide/llms.txt; do
             code=$(curl -sS -o /dev/null -w '%{http_code}' "$url$path")
             echo "$url$path → $code"
             [ "$code" = 200 ]
