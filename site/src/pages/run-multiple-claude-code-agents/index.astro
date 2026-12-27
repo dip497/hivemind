@@ -1,0 +1,83 @@
+---
+import Article from '../../layouts/Article.astro';
+import Command from '../../components/Command.astro';
+import Questions from '../../components/Questions.astro';
+import { link } from '../../lib/site';
+
+const questions = [
+  { q: 'Can I run multiple Claude Code sessions in the same folder?', a: 'Yes, but they can overwrite each other’s edits. It is safe when only one of them writes, for example one agent builds while another reads and answers questions. When two write, give each its own git worktree.' },
+  { q: 'How many Claude Code agents can I run at once?', a: 'Your attention and your plan’s usage limits usually run out before your computer does. Start with two or three tasks that touch different parts of the code, and add more once you can review what they finish.' },
+  { q: 'Do parallel agents cost more?', a: 'Every session uses your Claude plan or API account separately, so three agents use it about three times as fast as one doing similar work. Hivemind itself is free.' },
+  { q: 'Do the agents stop when I close the window?', a: 'In a plain terminal tab, yes. In tmux they keep running in the background, and in Hivemind they do too unless you choose to stop them as you quit.' },
+];
+const where = ['Finding the one that waits', 'When you close the window'];
+const places = [
+  ['Terminal tabs', 'You check each tab', 'Agents stop'],
+  ['tmux', 'You check each pane, or script an alert', 'Agents keep running'],
+  ['Hivemind', 'It turns amber, and the bell jumps to it', 'Agents keep running, unless you choose to stop them'],
+];
+const makeWorktree = `git worktree add ../my-project-worktrees/fix-login -b fix-login
+cd ../my-project-worktrees/fix-login
+claude`;
+const inHivemind = `hive ctl frame add --folder ~/src/my-project-worktrees/fix-login --name fix-login
+hive ctl spawn --frame fix-login --agent claude --prompt "Fix the login redirect"`;
+const merge = `git merge fix-login
+git worktree remove ../my-project-worktrees/fix-login`;
+---
+<Article
+  title="How to run multiple Claude Code agents in parallel"
+  description="Run several Claude Code agents at once without conflicts: give each its own git worktree, see which one waits on you, then review and merge. Commands included."
+  heading="How to run multiple Claude Code agents in parallel" published="2026-12-27" questions={questions}>
+  <p class="short">Give each Claude Code agent its own git worktree: a separate folder on its own branch. Start one agent in each, answer whichever one stops to ask, then review and merge the branches one at a time.</p>
+
+  <h2 id="worktree">1. Give each agent a worktree</h2>
+  <p>Two agents in one folder will sooner or later edit the same file. A worktree is a second checkout of the same repository, so each agent has its own files and all the work stays in one git history.</p>
+  <p>Claude Code can make one for you:</p>
+  <Command code="claude --worktree fix-login" />
+  <p>Or make it with git, which works for any agent:</p>
+  <Command code={makeWorktree} />
+  <p>A new worktree holds only what git tracks. Copy your <code>.env</code> and install dependencies there before the agent runs your tests.</p>
+
+  <h2 id="tasks">2. Pick tasks that don’t meet</h2>
+  <p>Good parallel tasks touch different files and can be checked on their own: a bug fix, a missing test, a docs page. Two agents redesigning the same module will leave you a merge conflict, worktree or not.</p>
+
+  <h2 id="watch">3. See which agent needs you</h2>
+  <p>An agent waiting on a permission question does nothing until you answer. This is where most of the time goes once you have three or more, and where the tool you run them in matters.</p>
+  <div class="scroll wide">
+    <table class="stack">
+      <thead><tr><th scope="col">Where they run</th>{where.map((w) => <th scope="col">{w}</th>)}</tr></thead>
+      <tbody>
+        {places.map(([place, ...cells]) => (
+          <tr><th scope="row">{place}</th>{cells.map((c, i) => <td data-of={where[i]}>{c}</td>)}</tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <img src={link('shots/showcase/agents-by-state.webp')} width="800" height="500" loading="lazy" decoding="async"
+    alt="Hivemind's Agents by state view: columns for agents that wait on you, that are working and that are ready." />
+
+  <h2 id="hivemind">4. Do it in Hivemind</h2>
+  <ol>
+    <li><a href={link('download/')}>Install Hivemind</a> and open your project: <code>hivemind .</code></li>
+    <li>In the project frame’s ⋯ menu choose <b>Worktree</b>, then <b>Create new worktree</b>, and name the branch.</li>
+    <li>Select the new frame and press <b>2</b> to start your default agent there. Repeat for each task.</li>
+    <li>Press the bell when it shows a number. It takes you to the agent that waits.</li>
+  </ol>
+  <p>From a terminal, or from another agent, the same is two commands:</p>
+  <Command code={inHivemind} />
+  <p>The <a href={link('guide/run-many-agents/')}>15-minute tutorial</a> does this with three agents.</p>
+
+  <h2 id="merge">5. Review and merge one at a time</h2>
+  <p>Read each branch’s diff, run its tests, and merge it before you start on the next. Then bring the main branch into the ones still open, so conflicts show up early and small.</p>
+  <Command code={merge} />
+
+  <Questions questions={questions} />
+
+  <h2 id="next">Next</h2>
+  <ul>
+    <li><a href={link('claude-code-and-codex/')}>Use Claude Code and Codex together</a></li>
+    <li><a href={link('guide/agent-workflows/')}>Let one agent lead the others</a></li>
+    <li><a href="https://code.claude.com/docs/en/worktrees">Claude Code’s own page on worktrees</a></li>
+  </ul>
+  <div class="cta"><a class="btn" href={link('download/')}>Download Hivemind</a></div>
+</Article>
