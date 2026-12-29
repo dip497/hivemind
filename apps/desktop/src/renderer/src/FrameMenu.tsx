@@ -18,6 +18,8 @@ import {
 import type { WorktreeEntry } from "../../shared/ipc";
 
 /** What a frame's menu does, supplied by the workspace. */
+import type { Edge } from "./workspace/tile-order";
+
 export interface FrameActions {
   /** Start a tile in the frame: an agent id or a tile kind; `launch` picks an agent's options
    *  for this one launch without touching the saved defaults. */
@@ -49,6 +51,9 @@ export interface FrameActions {
   /** Move a tile into the frame, laid out beside what is there (a tile row dropped on the frame's
    *  row in the Layers panel). Nothing happens for a tile already in it. */
   onMoveTileIn?: (frameId: string, tileId: string) => void;
+  /** Move a tile just before or after another in the workspace's order, into that tile's frame when
+   *  it is in another one (a tile row dropped between two rows in the Layers panel). */
+  onMoveTileNextTo?: (tileId: string, targetId: string, edge: Edge) => void;
 }
 
 /** The frame as its menu needs it. */
