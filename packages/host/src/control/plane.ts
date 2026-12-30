@@ -158,6 +158,12 @@ export class ControlPlane {
       const screen = empty && (await o.viewport?.(ptyId));
       const text = screen ? upToCursor(screen) : null;
       return empty && text !== null ? empty(text) : undefined;
+    }, (ptyId, empty) => {
+      // Between turns the hooks' word stands over the screen's, so a question the agent opens there
+      // is only on its screen: believed unless its empty prompt shows (its text can read as one).
+      const bare = toBareId(ptyId);
+      const read = this.status.reading(bare)?.state;
+      return this.status.get(bare)?.state === "waiting" || (empty === false && read !== undefined && read !== "idle" && read !== "working");
     });
     this.inbox = new Inbox((to, wanted, rung) => this.mailbox.deliver(toPtyId(to), DOORBELL, rung, { wanted, atPrompt: true }));
     // However a turn is known to run (its hook, or the screen of an agent that reports its turns:

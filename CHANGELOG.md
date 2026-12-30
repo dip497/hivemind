@@ -9,6 +9,7 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Fixed: a message to an agent no longer answers a question the agent has open. After you changed your Claude account, a message could choose "Exit Claude Code" in "This session belongs to another account", and the tile read `exited code=0`.
 - Added: reorder tiles in the Layers panel. Drag a row between two rows (a line shows where it lands), into another frame's list at a spot, or use Alt+↑/↓ or **Move up** / **Move down** in its menu. ⌘/Ctrl+1…9 and the phone follow the new order.
 
 ## [2026.12.4] — 2026-12-18

@@ -51,13 +51,16 @@ const IDLE_SETTLE_MS = 250;
  *  held message is typed: typed sooner, it lands in the turn that is starting. */
 const SUBMIT_SETTLE_MS = 2000;
 
-/** How long after a message's Enter its turn has to begin, else the Enter is pressed again, at
- *  most this many times: an agent still attaching a pasted photo drops the Enter. */
+/** How long after the Enter of a message with photos its turn has to begin, else the Enter is
+ *  pressed again, at most this many times: an agent still attaching a pasted photo drops the Enter. */
 const ENTER_CHECK_MS = 600;
 const ENTER_TRIES = 4;
 
 /** After the person's last key, how long before a held message looks at the prompt again. */
 const TYPING_SETTLE_MS = 1000;
+
+/** While the agent waits on a question of its own, how often a held message looks again. */
+const ASKING_LOOK_MS = 2000;
 
 /** How long a woken agent that never says it is up, nor settles, is waited for. */
 const WAKE_WAIT_MS = 60_000;
@@ -85,6 +88,9 @@ interface Held {
   /** Asked just before it is typed: false drops it. */
   wanted?: () => boolean;
 }
+
+/** A message as it is typed: each paste of it, and whether photos are among them. */
+interface Typed { pastes: string[]; photos: boolean }
 
 export interface Delivery {
   /** Asked just before it is typed: false drops it. */
@@ -122,7 +128,7 @@ export class Mailbox {
    *  for meanwhile. */
   private reading = new Map<string, boolean>();
   /** Tiles whose last message's Enter is still to come, and the messages typed after it. */
-  private submitting = new Map<string, string[][]>();
+  private submitting = new Map<string, Typed[]>();
   /** Tiles whose message's Enter was pressed and whose turn has not been seen to begin. */
   private entered = new Set<string>();
 
@@ -142,6 +148,9 @@ export class Mailbox {
     /** Whether the tile's prompt is empty, read from its screen; undefined when its agent does not
      *  say how its empty prompt reads, or the screen cannot be read. */
     private readonly promptEmpty: (ptyId: string) => Promise<boolean | undefined> = async () => undefined,
+    /** Whether the tile's agent waits on a question of its own, given what `promptEmpty` read:
+     *  typed there, a message's Enter would choose the option selected in it. */
+    private readonly asking: (ptyId: string, empty: boolean | undefined) => boolean = () => false,
   ) {}
 
   /** What comes for this tile is held for its prompt, not typed at once. */
@@ -321,6 +330,11 @@ export class Mailbox {
     else if (empty === false && this.typedSinceTurn.has(ptyId)) this.draft.add(ptyId);
     const q = this.queued.get(ptyId);
     if (this.busy.has(ptyId) || this.asleep.has(ptyId) || this.waking.has(ptyId) || !q?.length) return;
+    if (this.asking(ptyId, empty)) {
+      // Not every question's end is told (one its hooks never spoke of): looked at again.
+      this.scheduleRelease(ptyId, ASKING_LOOK_MS);
+      return;
+    }
     if (this.draft.has(ptyId)) {
       // The person is writing there: it waits for their Enter, or for a key that may have emptied it.
       if (again) this.scheduleRelease(ptyId, TYPING_SETTLE_MS);
@@ -356,26 +370,29 @@ export class Mailbox {
     // words after it are set apart by a space, whether it was attached or stayed a path.
     const pastes = [...pasted, ...(text ? [pasted.length ? ` ${text}` : text] : [])];
     if (!pastes.length) return false;
+    const typed = { pastes, photos: pasted.length > 0 };
     // Typed before the last message's Enter, it would be glued to that message: it waits for it.
     const waiting = this.submitting.get(ptyId);
     if (waiting) {
-      waiting.push(pastes);
+      waiting.push(typed);
       return true;
     }
-    return this.type(ptyId, pastes);
+    return this.type(ptyId, typed);
   }
 
   /** Type one message, then, `submitDelayMs` later, the Enter that sends it, then the next
    *  waiting for that Enter. */
-  private type(ptyId: string, pastes: string[]): boolean {
+  private type(ptyId: string, { pastes, photos }: Typed): boolean {
     for (const p of pastes) if (!this.write(ptyId, p, true)) return false;
     this.submitting.set(ptyId, []);
     const t = setTimeout(() => {
       this.write(ptyId, "\r");
-      this.checkEntered(ptyId, ENTER_TRIES);
+      // Only for photos: an agent can open a question on a message (claude's "This session belongs to
+      // another account"), and an Enter pressed again would choose its first option, "Exit Claude Code".
+      if (photos) this.checkEntered(ptyId, ENTER_TRIES);
       const waiting = this.submitting.get(ptyId) ?? [];
       this.submitting.delete(ptyId);
-      let next: string[] | undefined;
+      let next: Typed | undefined;
       while ((next = waiting.shift()) && !this.type(ptyId, next)) { /* its pty is gone: so is the rest's */ }
       if (next) this.submitting.get(ptyId)!.push(...waiting);
     }, this.submitDelayMs);
@@ -392,7 +409,7 @@ export class Mailbox {
       if (!this.entered.has(ptyId) || this.submitting.has(ptyId)) return;
       const empty = await this.promptEmpty(ptyId);
       if (!this.entered.has(ptyId) || this.submitting.has(ptyId)) return;
-      if (empty !== false || tries <= 1) {
+      if (empty !== false || tries <= 1 || this.asking(ptyId, empty)) {
         this.entered.delete(ptyId);
         return;
       }
