@@ -54,3 +54,12 @@ test("with no agent busy nobody is asked", async () => {
   assert.equal(asked, false);
   assert.deepEqual(answer.slept, ["i"]);
 });
+
+test("several tiles picked together: their busy agents are asked about once, in one question", async () => {
+  const h = host({ k: { state: "working" }, l: { state: "idle" }, m: { state: "waiting", kind: "permission" }, n: { state: "working" } });
+  const asks: string[][] = [];
+  const answer = await putToSleep("/w", ["k", "l", "m"], async (busy) => { asks.push(busy); return true; });
+  assert.deepEqual(asks, [["k", "m"]]);
+  assert.deepEqual(h.asked.filter((a) => a.force), [{ target: "k", force: true }, { target: "m", force: true }]);
+  assert.deepEqual(answer.slept.sort(), ["k", "l", "m"]);
+});

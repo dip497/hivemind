@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Added: pick several rows in the Layers panel with ⌘/Ctrl-click or Shift-click, then pin, mark read, put to sleep, resume or close them together from the bar at the panel's foot. Delete closes the picked rows after asking; dragging one picked row onto a frame moves them all. **Collapse all** and **Expand all** are in the **View** menu.
+
 ## [2026.12.5] — 2026-12-30
 
 - Fixed: a message to an agent no longer answers a question the agent has open. After you changed your Claude account, a message could choose "Exit Claude Code" in "This session belongs to another account", and the tile read `exited code=0`.
