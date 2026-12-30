@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+## [2026.12.5] — 2026-12-30
+
 - Fixed: a message to an agent no longer answers a question the agent has open. After you changed your Claude account, a message could choose "Exit Claude Code" in "This session belongs to another account", and the tile read `exited code=0`.
 - Added: reorder tiles in the Layers panel. Drag a row between two rows (a line shows where it lands), into another frame's list at a spot, or use Alt+↑/↓ or **Move up** / **Move down** in its menu. ⌘/Ctrl+1…9 and the phone follow the new order.
 
@@ -2307,7 +2309,8 @@ World, and sandboxed community views), and the e2e/perf harnesses gate every cha
 - **install.sh** — single script for both fresh install and in-place upgrade. Downloads prebuilt binaries from GitHub Releases by default; `--dev` flag clones and builds from source.
 - **GitHub Actions** — `release.yml` (tag-driven build + publish on `v*.*.*`), `ci.yml` (typecheck + build + unit tests on every push / PR).
 
-[Unreleased]: https://github.com/dip497/hivemind/compare/v2026.12.4...HEAD
+[Unreleased]: https://github.com/dip497/hivemind/compare/v2026.12.5...HEAD
+[2026.12.5]: https://github.com/dip497/hivemind/releases/tag/v2026.12.5
 [2026.12.4]: https://github.com/dip497/hivemind/releases/tag/v2026.12.4
 [2026.12.3]: https://github.com/dip497/hivemind/releases/tag/v2026.12.3
 [2026.12.2]: https://github.com/dip497/hivemind/releases/tag/v2026.12.2
