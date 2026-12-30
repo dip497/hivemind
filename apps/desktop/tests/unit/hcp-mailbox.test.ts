@@ -342,3 +342,26 @@ test("an Enter is not pressed again over the person's own typing", async () => {
   await new Promise((r) => setTimeout(r, 2000));
   assert.deepEqual(writes, ["/p/a.png", " look", "\r"]);
 });
+
+/** An agent that answers a message with a question of its own, its first option selected: claude's
+ *  "This session belongs to another account", whose first is "Exit Claude Code". */
+function asksOnMessage() {
+  const writes: string[] = [];
+  const screen = { words: "", asking: false, answered: false };
+  const mb = new Mailbox((_id, data) => {
+    writes.push(data);
+    if (data !== "\r") screen.words += data;
+    else if (screen.asking) screen.answered = true;
+    else { screen.words = ""; screen.asking = true; }
+    return true;
+  }, 1, undefined, undefined, () => true, async () => screen.words === "" && !screen.asking);
+  return { mb, writes, screen };
+}
+
+test("a question the agent opens on a message is not answered by pressing Enter again", async () => {
+  const { mb, writes, screen } = asksOnMessage();
+  mb.deliver(PID, "go on");
+  await new Promise((r) => setTimeout(r, 2000));
+  assert.deepEqual(writes, ["go on", "\r"]);
+  assert.equal(screen.answered, false);
+});

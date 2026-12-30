@@ -164,3 +164,44 @@ test("on the control-plane socket nothing is heard before a connection signs in,
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/** A plane whose agent reports its turns, its screen the rows up to its cursor. */
+const typedInto = () => {
+  const typed: string[] = [];
+  const screen = { upTo: "❯ " };
+  const p = plane({
+    signalsTurns: () => true,
+    write: (_id, data) => { typed.push(data); return true; },
+    emptyPrompt: () => (text) => text === "❯ ",
+    viewport: async () => ({ text: screen.upTo, cursor: { x: screen.upTo.length, y: 0 } }) as never,
+  });
+  return { p, typed, screen };
+};
+const after = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+for (const hooks of [false, true]) test(`a message for an agent ${hooks ? "whose hooks say it is idle" : "read from its screen"} that has a question open is held, and goes once it is back at its prompt`, async () => {
+  const { p, typed, screen } = typedInto();
+  if (hooks) for (const event of ["turn.started", "turn.ended"]) p.event("agent.event", { tileId: "hm:t1", event });
+  else p.event("agent.screen", { tileId: "hm:t1", state: "idle" });
+  screen.upTo = "  ";
+  p.event("agent.screen", { tileId: "hm:t1", state: "question" });
+  p.mailbox.deliver("hm:t1", "go on");
+  await after(1000);
+  assert.deepEqual(typed, [], "its Enter would choose the option selected there");
+  assert.equal(p.mailbox.pending("hm:t1"), 1);
+  screen.upTo = "❯ ";
+  p.event("agent.screen", { tileId: "hm:t1", state: "idle" });
+  await after(3000);
+  assert.deepEqual(typed, ["go on", "\r"]);
+  p.mailbox.forget("hm:t1");
+});
+
+test("what reads as a question on the screen of an agent at its empty prompt holds no message", async () => {
+  const { p, typed } = typedInto();
+  for (const event of ["turn.started", "turn.ended"]) p.event("agent.event", { tileId: "hm:t1", event });
+  p.event("agent.screen", { tileId: "hm:t1", state: "question" });
+  p.mailbox.deliver("hm:t1", "go on");
+  await after(1000);
+  assert.deepEqual(typed, ["go on", "\r"]);
+  p.mailbox.forget("hm:t1");
+});
