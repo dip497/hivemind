@@ -214,6 +214,10 @@ interface RowActions {
   /** Fold or unfold the tiles it started. */
   fold: (id: string) => void;
   close?: (id: string) => void;
+  /** Pick rows to act on together: one more or one fewer, a run from the last one, every row, or none. */
+  pick: (id: string, how: Pick) => void;
+  /** Delete or Backspace on a row: close the picked rows, or this one, once the person says so. */
+  remove?: (id: string) => void;
   /** Rows drag onto a frame's group, which takes the tile in. */
   movable?: boolean;
   /** Rows drag between other rows, which puts the tile there in the workspace's order. */
@@ -230,6 +234,11 @@ interface RowActions {
   };
 }
 
+/** `toggle` from a ⌘/Ctrl+click, which starts from the tile already chosen; `flip` from Space, the focused row alone. */
+type Pick = "toggle" | "flip" | "range" | "all" | "none";
+/** ⌘ on a Mac, Ctrl elsewhere: what adds a row to the picked ones. */
+const addKey = (e: { metaKey: boolean; ctrlKey: boolean }) => (IS_MAC ? e.metaKey : e.ctrlKey);
+
 /** The edge of a row the pointer is nearer. */
 const edgeOf = (e: ReactDragEvent<HTMLElement>): Edge => {
   const r = e.currentTarget.getBoundingClientRect();
@@ -243,7 +252,7 @@ const TILE_DRAG = "application/x-hivemind-tile";
 
 /** One tile's row: its mark, its name, and its status when that is worth reading. A terminal's
  *  says what its agent waits on under its name, unless the View menu's Lines is Off: it is two lines high then. */
-const TileRow = memo(function TileRow({ t, depth, selected, actions, lines, started = 0, folded = false, jumpKey, until, asleep = false, failed = false, sortable = false, dropEdge }: { t: ModelTile; depth: number; selected: boolean; actions: RowActions; lines: LayersPrefs["lines"]; started?: number; folded?: boolean; jumpKey?: number; until?: string; asleep?: boolean; failed?: boolean; sortable?: boolean; dropEdge?: Edge }) {
+const TileRow = memo(function TileRow({ t, depth, selected, actions, lines, started = 0, folded = false, jumpKey, until, asleep = false, failed = false, sortable = false, dropEdge, picked = false, picking = false }: { t: ModelTile; depth: number; selected: boolean; actions: RowActions; lines: LayersPrefs["lines"]; started?: number; folded?: boolean; jumpKey?: number; until?: string; asleep?: boolean; failed?: boolean; sortable?: boolean; dropEdge?: Edge; picked?: boolean; picking?: boolean }) {
   const sort = sortable ? actions.sort : undefined;
   const st = t.status;
   const unread = isUnread(t);
@@ -256,9 +265,19 @@ const TileRow = memo(function TileRow({ t, depth, selected, actions, lines, star
       aria-label={t.name}
       aria-describedby={lined ? lineId(t.id) : undefined}
       tabIndex={0}
-      onClick={() => actions.focus(t.id)}
+      aria-pressed={picking ? picked : undefined}
+      onClick={(e) => {
+        if (addKey(e)) return actions.pick(t.id, "toggle");
+        if (e.shiftKey) return actions.pick(t.id, "range");
+        actions.pick(t.id, "none");
+        actions.focus(t.id);
+      }}
       onKeyDown={(e) => {
-        if (e.key === "Enter") actions.focus(t.id);
+        if (e.key === "Enter") { actions.pick(t.id, "none"); actions.focus(t.id); }
+        else if (e.key === " " && !e.altKey) { e.preventDefault(); actions.pick(t.id, e.shiftKey ? "range" : "flip"); }
+        else if (addKey(e) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "a") { e.preventDefault(); e.stopPropagation(); actions.pick(t.id, "all"); }
+        else if (picking && e.key === "Escape") { e.stopPropagation(); actions.pick(t.id, "none"); }
+        else if (actions.remove && (e.key === "Delete" || e.key === "Backspace") && !e.altKey && !addKey(e)) { e.preventDefault(); actions.remove(t.id); }
         else if (sort && e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
           e.preventDefault();
           sort.nudge(t.id, e.key === "ArrowUp" ? -1 : 1);
@@ -292,15 +311,18 @@ const TileRow = memo(function TileRow({ t, depth, selected, actions, lines, star
         sort.drop(id, t.id, edgeOf(e));
       } : undefined}
       data-active={selected}
+      data-picked={picked || undefined}
       data-layer-tile={t.id}
       aria-expanded={started ? !folded : undefined}
       style={{
         paddingLeft: 12 + depth * 14,
-        ...(selected ? { background: "var(--surface-4)", boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 12%, transparent)" } : {}),
+        ...(picked
+          ? { background: "color-mix(in srgb, var(--color-brand) 16%, var(--color-bg2))", boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--color-brand) 55%, transparent)" }
+          : selected ? { background: "var(--surface-4)", boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 12%, transparent)" } : {}),
       }}
       // `w-[calc(100%-1rem)] min-w-0`: without a width the row shrink-wraps its text and `truncate` never engages.
       className={`group relative flex w-[calc(100%-1rem)] min-w-0 h-8 has-[[data-layer-line]]:not-has-[[data-layer-decide]]:h-11 has-[[data-layer-decide]]:h-20 items-center gap-2.5 pr-1.5 mx-2 text-left rounded-lg outline-none cursor-pointer transition-colors ${
-        selected ? "text-[var(--color-fg)]" : "text-[var(--color-fg)] hover:bg-[var(--surface-3)]"
+        picked ? "text-[var(--color-fg)] forced-colors:outline forced-colors:outline-1 forced-colors:outline-[Highlight]" : selected ? "text-[var(--color-fg)]" : "text-[var(--color-fg)] hover:bg-[var(--surface-3)]"
       }`}
     >
       {/* Where the dragged row will land: a line in the gap on that side. */}
@@ -501,12 +523,25 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
       setMine((m) => ({ ...m, pinned: m.pinned.filter((id) => open.has(id)), seen: keep(m.seen), snoozed: keep(m.snoozed) }));
     }
   }, [tiles, mine.pinned, mine.seen, mine.snoozed, setMine]);
+  // A closed tile is no longer picked.
+  useEffect(() => {
+    const open = new Set(tiles.map((t) => t.id));
+    setPicked((p) => ([...p].every((id) => open.has(id)) ? p : new Set([...p].filter((id) => open.has(id)))));
+  }, [tiles]);
   const setSeen = useCallback((id: string, at: number) => setMine((m) => ({ ...m, seen: { ...m.seen, [id]: at } })), [setMine]);
   const setSnooze = useCallback((id: string, until: number | null) => setMine((m) => {
     const snoozed = { ...m.snoozed };
     if (until === null) delete snoozed[id]; else snoozed[id] = until;
     return { ...m, snoozed };
   }), [setMine]);
+  // Every frame group and every row that started others folds, or opens, at once.
+  const foldAll = (fold: boolean) => {
+    const groups = [...frames.map((f) => f.id), ...tiles.filter((t) => t.parent).map((t) => `tile:${t.parent}`)];
+    setMine((m) => {
+      const rest = m.collapsed.filter((id) => !groups.includes(id));
+      return { ...m, collapsed: fold ? [...rest, ...new Set(groups)] : rest };
+    });
+  };
   const setPref = (key: keyof LayersPrefs, value: unknown) => patchSettings(`views.layers.${key}`, value);
   const hideAsleep = !!mine.hideAsleep;
   const setHideAsleep = useCallback((on: boolean) => setMine((m) => ({ ...m, hideAsleep: on })), [setMine]);
@@ -613,8 +648,19 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
   const underOf = useRef(new Map<string, string | null>());
   const moveRef = useRef(frameActions?.onMoveTileNextTo);
   moveRef.current = frameActions?.onMoveTileNextTo;
-  // Said once per move, for a screen reader: what moved, and where.
+  // Said once per move or picked-rows action, for a screen reader: what was done.
   const [moved, setMoved] = useState("");
+  // The rows picked to act on together, and the one a Shift+click runs from.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
+  const anchor = useRef<string | null>(null);
+  const selectedRef = useRef(selectedTileId);
+  selectedRef.current = selectedTileId;
+  // Asked before closing: the picked rows, or the one Delete was pressed on.
+  const [closing, setClosing] = useState<string[] | null>(null);
+  /** Picked rows in the order they are drawn; any not drawn (a snoozed one) last. */
+  const inOrder = (ids: ReadonlySet<string>): string[] => [...new Set([...drawn.current.filter((x) => ids.has(x)), ...ids])];
   const rowActions = useMemo<RowActions>(() => {
     const canLand = (d: ModelTile, id: string, edge: Edge): boolean => {
       if (d.id === id) return false;
@@ -645,7 +691,32 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
       }, 450);
     },
     fold: (id) => toggleGroup(`tile:${id}`),
-    ...(tileActions ? { close: (id: string) => closeRef.current?.(id) } : {}),
+    pick: (id, how) => {
+      if (how === "none") { anchor.current = id; setPicked((p) => (p.size ? new Set() : p)); return; }
+      const order = drawn.current;
+      if (how === "all") { setPicked(new Set(order)); return; }
+      if (how === "toggle" || how === "flip") {
+        const from = how === "toggle" ? anchor.current : null;
+        anchor.current = id;
+        setPicked((p) => {
+          const next = new Set(p);
+          // The first ⌘/Ctrl+click keeps the tile already chosen, and adds this one to it.
+          if (how === "flip") { /* the focused row alone */ }
+          else if (!next.size && selectedRef.current && selectedRef.current !== id && order.includes(selectedRef.current)) next.add(selectedRef.current);
+          else if (!next.size && from && from !== id && order.includes(from)) next.add(from);
+          if (next.has(id)) next.delete(id); else next.add(id);
+          return next;
+        });
+        return;
+      }
+      const from = anchor.current && order.includes(anchor.current) ? anchor.current : selectedRef.current && order.includes(selectedRef.current) ? selectedRef.current : id;
+      const [i, j] = [order.indexOf(from), order.indexOf(id)];
+      setPicked((p) => new Set([...p, ...order.slice(Math.min(i, j), Math.max(i, j) + 1)]));
+    },
+    ...(tileActions ? {
+      close: (id: string) => closeRef.current?.(id),
+      remove: (id: string) => setClosing(pickedRef.current.has(id) ? inOrder(pickedRef.current) : [id]),
+    } : {}),
     movable: !!frameActions?.onMoveTileIn,
     ...(frameActions?.onMoveTileNextTo ? {
       sort: {
@@ -661,8 +732,14 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
           const d = dragged.current;
           dragged.current = null;
           setDropAt(null);
-          const target = besideOf.current.get(targetId)?.find((x) => x.id === targetId);
-          if (d?.id === id && target && canLand(d, targetId, edge)) move(id, target, edge);
+          const beside = besideOf.current.get(targetId);
+          const target = beside?.find((x) => x.id === targetId);
+          if (d?.id !== id || !target || !canLand(d, targetId, edge)) return;
+          // Picked rows listed beside it go with it, in their order; any picked elsewhere stay.
+          const all = pickedRef.current.has(id) ? beside!.filter((x) => pickedRef.current.has(x.id) && x.id !== targetId) : [];
+          if (all.length < 2 || !all.some((x) => x.id === id)) return move(id, target, edge);
+          for (const x of edge === "before" ? all : [...all].reverse()) moveRef.current?.(x.id, target.id, edge);
+          setMoved(`${all.length} tiles moved ${edge === "before" ? "above" : "below"} ${target.name}`);
         },
         nudge: (id, by) => {
           const beside = besideOf.current.get(id) ?? [];
@@ -709,7 +786,10 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
       e.preventDefault();
       e.stopPropagation();
       setDropFrame(null);
-      frameActions.onMoveTileIn!(gid, id);
+      // A picked row takes the other picked rows with it.
+      const ids = picked.has(id) ? inOrder(picked) : [id];
+      for (const x of ids) frameActions.onMoveTileIn!(gid, x);
+      if (ids.length > 1) setMoved(`${ids.length} tiles moved to ${frames.find((f) => f.id === gid)?.title ?? "the frame"}`);
     },
   } : {};
 
@@ -791,10 +871,10 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
     }
     const started = view.kids.get(t.id) ?? [];
     const folded = collapsed.has(`tile:${t.id}`);
-    if (!started.length) return <TileRow key={t.id} t={t} depth={depth} selected={t.id === selectedTileId} actions={rowActions} lines={prefs.lines} jumpKey={key} asleep={asleep.has(t.id)} failed={failed.has(t.id)} sortable={sortable} dropEdge={dropEdge} />;
+    if (!started.length) return <TileRow key={t.id} t={t} depth={depth} selected={t.id === selectedTileId} actions={rowActions} lines={prefs.lines} jumpKey={key} asleep={asleep.has(t.id)} failed={failed.has(t.id)} sortable={sortable} dropEdge={dropEdge} picked={picked.has(t.id)} picking={picked.size > 0} />;
     return (
       <div key={t.id} role="group" aria-label={`${t.name} and what it started`} data-layer-started={t.id}>
-        <TileRow t={t} depth={depth} selected={t.id === selectedTileId} actions={rowActions} lines={prefs.lines} started={started.length} folded={folded} jumpKey={key} asleep={asleep.has(t.id)} failed={failed.has(t.id)} sortable={sortable} dropEdge={dropEdge} />
+        <TileRow t={t} depth={depth} selected={t.id === selectedTileId} actions={rowActions} lines={prefs.lines} started={started.length} folded={folded} jumpKey={key} asleep={asleep.has(t.id)} failed={failed.has(t.id)} sortable={sortable} dropEdge={dropEdge} picked={picked.has(t.id)} picking={picked.size > 0} />
         {!folded && started.map((k) => renderTile(k, depth + 1, started, t.id))}
       </div>
     );
@@ -965,7 +1045,8 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
         )}
         <div className={`sticky top-0 z-10 bg-[var(--color-bg2)] mt-1 flex h-7 items-center pl-5 pr-2 ${LABEL}`} data-layers-list-heading>
           <span>{view.tree && !groupByMachine ? "Projects" : "Tiles"}</span>
-          <span className="ml-auto"><ViewMenu prefs={prefs} setPref={setPref} machines={machineChoices} hideAsleep={hideAsleep} setHideAsleep={setHideAsleep} /></span>
+          <span className="ml-auto"><ViewMenu prefs={prefs} setPref={setPref} machines={machineChoices} hideAsleep={hideAsleep} setHideAsleep={setHideAsleep}
+            onFoldAll={view.tree && frames.length > 0 ? foldAll : undefined} /></span>
         </div>
         {tiles.length === 0 && frames.length === 0 && <div className={`pl-5 pr-3 py-1.5 ${LABEL} font-normal`} data-layers-empty>Nothing open yet: start an agent, or open a project.</div>}
         {view.tree ? (
@@ -1003,7 +1084,7 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
               <span className={`ml-auto ${COUNT}`}>{view.snoozed.length}</span>
             </button>
             {!collapsed.has("section:snoozed") && view.snoozed.map((t) => (
-              <TileRow key={t.id} t={t} depth={0} selected={t.id === selectedTileId} actions={rowActions} lines={prefs.lines} until={`until ${timeOf(t.snoozedUntil!, now)}`} asleep={asleep.has(t.id)} failed={failed.has(t.id)} />
+              <TileRow key={t.id} t={t} depth={0} selected={t.id === selectedTileId} actions={rowActions} lines={prefs.lines} until={`until ${timeOf(t.snoozedUntil!, now)}`} asleep={asleep.has(t.id)} failed={failed.has(t.id)} picked={picked.has(t.id)} picking={picked.size > 0} />
             ))}
           </section>
         )}
@@ -1033,6 +1114,50 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
         )}
       </div>
       )}
+      {pane === "tiles" && picked.size > 0 && (() => {
+        const ids = inOrder(picked);
+        const list = ids.map((id) => modelTiles.find((t) => t.id === id)).filter((t): t is ModelTile => !!t);
+        const allPinned = list.every((t) => pinnedSet.has(t.id));
+        const awake = list.filter((t) => t.kind === AGENT_TILE_KIND && !asleep.has(t.id)).map((t) => t.id);
+        const sleeping = list.filter((t) => t.kind === AGENT_TILE_KIND && asleep.has(t.id)).map((t) => t.id);
+        const n = list.length;
+        const tiles = (k: number) => `${k} ${k === 1 ? "tile" : "tiles"}`;
+        const act = (label: string, fn: () => void) => { fn(); setMoved(label); };
+        return (
+          <div role="toolbar" aria-label="Picked tiles" data-layers-picked {...({ focusgroup: "toolbar wrap" } as object)}
+            onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setPicked(new Set()); } }}
+            className="shrink-0 flex items-center gap-0.5 h-11 pl-4 pr-2 border-t border-[var(--color-line)] bg-[var(--color-bg2)]">
+            <span className="flex-1 min-w-0 truncate text-label font-medium text-[var(--color-fg)]" data-layers-picked-count>{n} selected</span>
+            <Button variant="ghost" size="icon-xs" data-layers-picked-pin title={allPinned ? "Unpin" : "Pin"} aria-label={allPinned ? "Unpin" : "Pin"}
+              onClick={() => act(`${tiles(n)} ${allPinned ? "unpinned" : "pinned"}`, () => setMine((m) => ({ ...m, pinned: allPinned ? m.pinned.filter((x) => !picked.has(x)) : [...m.pinned, ...ids.filter((x) => !m.pinned.includes(x))] })))}>
+              {allPinned ? <PinOff size={ICON} className="size-4" /> : <Pin size={ICON} className="size-4" />}
+            </Button>
+            <Button variant="ghost" size="icon-xs" data-layers-picked-read title="Mark as read" aria-label="Mark as read"
+              onClick={() => act(`${tiles(n)} marked as read`, () => { const at = Date.now(); setMine((m) => ({ ...m, seen: { ...m.seen, ...Object.fromEntries(ids.map((x) => [x, at])) } })); })}>
+              <MailOpen size={ICON} className="size-4" />
+            </Button>
+            {sleepActions && awake.length > 0 && (
+              <Button variant="ghost" size="icon-xs" data-layers-picked-sleep title="Put to sleep" aria-label="Put to sleep" onClick={() => void sleepActions.sleep(awake)}>
+                <Moon size={ICON} className="size-4" />
+              </Button>
+            )}
+            {sleepActions && sleeping.length > 0 && (
+              <Button variant="ghost" size="icon-xs" data-layers-picked-resume title="Resume" aria-label="Resume" onClick={() => void sleepActions.wake(sleeping)}>
+                <Play size={ICON} className="size-4" />
+              </Button>
+            )}
+            {tileActions && (
+              <Button variant="ghost-destructive" size="icon-xs" data-layers-picked-close title={`Close ${tiles(n)}`} aria-label={`Close ${tiles(n)}`} onClick={() => setClosing(ids)}>
+                <Trash size={ICON} className="size-4" />
+              </Button>
+            )}
+            <span role="separator" aria-orientation="vertical" className="mx-1 h-4 border-l border-[var(--color-line)]" />
+            <Button variant="ghost" size="icon-xs" data-layers-picked-clear title="Clear selection (Esc)" aria-label="Clear selection" onClick={() => setPicked(new Set())}>
+              <X size={ICON} className="size-4" />
+            </Button>
+          </div>
+        );
+      })()}
       {pane === "recents" && (
       <div className="flex-1 overflow-y-auto overscroll-contain pb-2 text-row" data-layers-pane="recents">
         <div className={`flex h-7 items-center pl-5 pr-2 ${LABEL}`}>
@@ -1120,6 +1245,22 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
           <DialogFooter>
             <Button variant="ghost" autoFocus onClick={() => setClosingLoose(false)}>Cancel</Button>
             <Button variant="destructive" onClick={() => { setClosingLoose(false); for (const t of looseTiles) tileActions?.onClose(t.id); }}>Close {looseTiles.length}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!closing} onOpenChange={(o) => { if (!o) setClosing(null); }}>
+        <DialogContent className="sm:max-w-[420px]" data-layers-close-picked-confirm>
+          <DialogTitle>{closing?.length === 1 ? `Close ${modelTiles.find((t) => t.id === closing[0])?.name ?? "this tile"}?` : `Close ${closing?.length ?? 0} tiles?`}</DialogTitle>
+          <DialogDescription>{closing?.length === 1 ? "Its agent or shell ends." : "Their agents and shells end."}</DialogDescription>
+          <DialogFooter>
+            <Button variant="ghost" autoFocus onClick={() => setClosing(null)}>Cancel</Button>
+            <Button variant="destructive" data-layers-close-picked onClick={() => {
+              const ids = closing ?? [];
+              setClosing(null);
+              setPicked(new Set());
+              for (const id of ids) tileActions?.onClose(id);
+              setMoved(`${ids.length} ${ids.length === 1 ? "tile" : "tiles"} closed`);
+            }}>{closing?.length === 1 ? "Close" : `Close ${closing?.length ?? 0}`}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1325,8 +1466,10 @@ function ViewChoices() {
 
 /** The panel's View menu: which tiles (status, last activity, machines), grouped and ordered how,
  *  and which rows say more under their names. */
-function ViewMenu({ prefs, setPref, machines, hideAsleep, setHideAsleep }: {
+function ViewMenu({ prefs, setPref, machines, hideAsleep, setHideAsleep, onFoldAll }: {
   prefs: LayersPrefs; setPref: (k: keyof LayersPrefs, v: unknown) => void; machines: MachineGroup[]; hideAsleep: boolean; setHideAsleep: (on: boolean) => void;
+  /** Fold every group in the list, or open every one; absent where the list has no groups. */
+  onFoldAll?: (fold: boolean) => void;
 }) {
   const radio = <K extends "status" | "activity" | "groupBy" | "sortBy" | "lines">(key: K, label: string) => (
     <DropdownMenuSub>
@@ -1384,6 +1527,13 @@ function ViewMenu({ prefs, setPref, machines, hideAsleep, setHideAsleep }: {
         <DropdownMenuSeparator />
         {radio("lines", "Lines")}
         <DropdownMenuSeparator />
+        {onFoldAll && (
+          <>
+            <DropdownMenuItem onSelect={() => onFoldAll(true)} data-layers-fold-all>Collapse all</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onFoldAll(false)} data-layers-unfold-all>Expand all</DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuItem disabled={!altered} onSelect={() => { patchSettings("views.layers", tilesDefault); setHideAsleep(false); }} data-layers-reset>Reset to defaults</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

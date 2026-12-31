@@ -8,8 +8,9 @@ import { putToSleep } from "./sleep-agents";
 /** Putting agents to sleep and waking them: a tile, a frame (and the frames in it), or with no
  *  target every agent in the workspace. */
 export interface SleepActions {
-  sleep: (target?: string) => Promise<void>;
-  wake: (target?: string) => Promise<void>;
+  /** Several tiles are asked about once, together. */
+  sleep: (target?: string | readonly string[]) => Promise<void>;
+  wake: (target?: string | readonly string[]) => Promise<void>;
 }
 
 /** A tile as these need it: what it is called, whether it is an agent, and whether it sleeps. */
@@ -25,9 +26,9 @@ export function useSleepAgents(repo: string | null, tileOf: (id: string) => Slee
   const actions = useMemo<SleepActions>(() => {
     // A tile named is told about whatever its answer; a frame's or the workspace's, only its agents
     // that were not already as asked.
-    const worthTelling = (target: string | undefined, sleeping: boolean) => (s: Skipped) => {
+    const worthTelling = (target: string | readonly string[] | undefined, sleeping: boolean) => (s: Skipped) => {
       const t = tileOfRef.current(s.tile);
-      return s.tile === target || (!!t?.agent && t.sleeping === sleeping);
+      return (Array.isArray(target) ? target.includes(s.tile) : s.tile === target) || (!!t?.agent && t.sleeping === sleeping);
     };
     const tell = (what: string, skipped: Skipped[]) => {
       if (!skipped.length) return;
@@ -46,7 +47,8 @@ export function useSleepAgents(repo: string | null, tileOf: (id: string) => Slee
       },
       wake: async (target) => {
         if (!repo) return;
-        await window.hive.agentWake(repo, target)
+        await Promise.all((Array.isArray(target) ? target : [target as string | undefined]).map((t) => window.hive.agentWake(repo, t)))
+          .then((all) => ({ skipped: all.flatMap((a) => a.skipped) }))
           .then(({ skipped }) => tell("not resumed", skipped.filter(worthTelling(target, true))), failed("Not resumed"));
       },
     };
