@@ -147,3 +147,28 @@ async fn the_list_comes_as_it_stands_then_whole_as_it_changes_of_this_agent_alon
     );
     following.abort();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_fetched_whole_comes_exactly_across_a_dropped_connection_and_nothing_twice() {
+    let desk = Desk::start(74).await;
+    let bytes: Vec<u8> = (0..5000u32).map(|i| (i * 31) as u8).collect();
+    *desk.sent_bytes.lock().unwrap() = bytes.clone();
+    let phone = paired_with(&tmp("sent-files-whole"), &desk);
+    let connections = Connections::new(phone.clone(), || {});
+    connections.foreground();
+    let came = Mutex::new(Vec::new());
+    let size = bytes.len() as u64;
+    let fetched = sent_files::fetch_whole(&connections, &desk.id, WORKSPACE, ID, size, |so_far| {
+        came.lock().unwrap().push(so_far);
+        if so_far == 2048 {
+            desk.drop_connections();
+        }
+    })
+    .await;
+    assert_eq!(fetched.unwrap(), bytes);
+    assert_eq!(*came.lock().unwrap(), [1024, 2048, 3072, 4096, 5000]);
+    assert_eq!(
+        *desk.sent_asked.lock().unwrap(),
+        [0, 1024, 2048, 3072, 4096]
+    );
+}

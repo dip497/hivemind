@@ -6,7 +6,7 @@
 
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    Arc,
+    Arc, Mutex, PoisonError,
 };
 
 use tokio::task::JoinHandle;
@@ -72,10 +72,18 @@ impl Paced for Telling {
     }
 }
 
+/// Where what was said earlier in the agent's session ends: the session, and how far into it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EarlierFrom {
+    pub session: String,
+    pub before: u64,
+}
+
 /// A conversation followed until stopped, or dropped.
 pub struct Talking {
     following: JoinHandle<()>,
     stopped: Arc<AtomicBool>,
+    earlier: Arc<Mutex<Option<EarlierFrom>>>,
 }
 
 impl Talking {
@@ -96,6 +104,8 @@ impl Talking {
             stopped: stopped.clone(),
         };
         let told = pacing::spawn("hive-phone conversation", telling);
+        let earlier = Arc::new(Mutex::new(None));
+        let begins = earlier.clone();
         let connections = connections.clone();
         let (device, workspace, tile) =
             (device.to_string(), workspace.to_string(), tile.to_string());
@@ -111,6 +121,14 @@ impl Talking {
                 let resume = last.as_ref().map(|(session, at)| (session.as_str(), *at));
                 let said = |piece: Piece| {
                     let anew = from.as_ref().is_none_or(|(told, _)| *told != piece.session);
+                    if anew {
+                        let before = piece.before.filter(|before| *before > 0);
+                        *begins.lock().unwrap_or_else(PoisonError::into_inner) =
+                            before.map(|before| EarlierFrom {
+                                session: piece.session.clone(),
+                                before,
+                            });
+                    }
                     if anew || !piece.entries.is_empty() {
                         let _ = told.send(Told::Said(piece.entries, anew));
                     }
@@ -124,7 +142,20 @@ impl Talking {
             };
             let _ = told.send(Told::Ended(why));
         });
-        Self { following, stopped }
+        Self {
+            following,
+            stopped,
+            earlier,
+        }
+    }
+
+    /// Where what was said before the first it told of the agent's session now ends; none when
+    /// nothing was, or the device did not say.
+    pub fn earlier(&self) -> Option<EarlierFrom> {
+        self.earlier
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// Follow it no more: nothing is told after.

@@ -264,6 +264,20 @@ typedef void (*UniffiCallbackInterfaceOverviewListenerMethod0)(uint64_t, uint64_
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_FILE_PROGRESS_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_FILE_PROGRESS_METHOD0
+typedef void (*UniffiCallbackInterfaceFileProgressMethod0)(uint64_t, uint64_t, void* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_SENT_FILES_LISTENER_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_SENT_FILES_LISTENER_METHOD0
+typedef void (*UniffiCallbackInterfaceSentFilesListenerMethod0)(uint64_t, RustBuffer, void* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_VIEW_LISTENER_METHOD0
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_VIEW_LISTENER_METHOD0
 typedef void (*UniffiCallbackInterfaceViewListenerMethod0)(uint64_t, RustBuffer, void* _Nonnull, 
@@ -316,6 +330,24 @@ typedef struct UniffiVTableCallbackInterfaceOverviewListener {
     UniffiCallbackInterfaceClone _Nonnull uniffiClone;
     UniffiCallbackInterfaceOverviewListenerMethod0 _Nonnull changed;
 } UniffiVTableCallbackInterfaceOverviewListener;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_FILE_PROGRESS
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_FILE_PROGRESS
+typedef struct UniffiVTableCallbackInterfaceFileProgress {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceFileProgressMethod0 _Nonnull came;
+} UniffiVTableCallbackInterfaceFileProgress;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_SENT_FILES_LISTENER
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_SENT_FILES_LISTENER
+typedef struct UniffiVTableCallbackInterfaceSentFilesListener {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceSentFilesListenerMethod0 _Nonnull listed;
+} UniffiVTableCallbackInterfaceSentFilesListener;
 
 #endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_VIEW_LISTENER
@@ -384,9 +416,24 @@ uint64_t uniffi_hive_phone_ffi_fn_clone_conversation(uint64_t handle, RustCallSt
 void uniffi_hive_phone_ffi_fn_free_conversation(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_EARLIER
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_EARLIER
+uint64_t uniffi_hive_phone_ffi_fn_method_conversation_earlier(uint64_t ptr, RustBuffer from
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_EARLIER_FROM
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_EARLIER_FROM
+RustBuffer uniffi_hive_phone_ffi_fn_method_conversation_earlier_from(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_STOP
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_STOP
 void uniffi_hive_phone_ffi_fn_method_conversation_stop(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_UNFOLD
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_UNFOLD
+uint64_t uniffi_hive_phone_ffi_fn_method_conversation_unfold(uint64_t ptr, RustBuffer id
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_CONVERSATIONLISTENER
@@ -469,6 +516,11 @@ uint64_t uniffi_hive_phone_ffi_fn_constructor_phone_open(RustBuffer dir, RustBuf
 uint64_t uniffi_hive_phone_ffi_fn_method_phone_close_agent(uint64_t ptr, RustBuffer agent
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_COMMANDS
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_COMMANDS
+uint64_t uniffi_hive_phone_ffi_fn_method_phone_commands(uint64_t ptr, RustBuffer agent
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_DIFF
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_DIFF
 uint64_t uniffi_hive_phone_ffi_fn_method_phone_diff(uint64_t ptr, RustBuffer agent
@@ -477,6 +529,11 @@ uint64_t uniffi_hive_phone_ffi_fn_method_phone_diff(uint64_t ptr, RustBuffer age
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_INTERRUPT
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_INTERRUPT
 uint64_t uniffi_hive_phone_ffi_fn_method_phone_interrupt(uint64_t ptr, RustBuffer agent
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_SEND_MESSAGE
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_SEND_MESSAGE
+uint64_t uniffi_hive_phone_ffi_fn_method_phone_send_message(uint64_t ptr, RustBuffer agent, RustBuffer text, RustBuffer photos
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_START
@@ -579,6 +636,11 @@ RustBuffer uniffi_hive_phone_ffi_fn_method_phone_push_vapid(uint64_t ptr, RustCa
 uint64_t uniffi_hive_phone_ffi_fn_method_phone_read_notice(uint64_t ptr, RustBuffer body
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_SENT_FILES
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_SENT_FILES
+uint64_t uniffi_hive_phone_ffi_fn_method_phone_sent_files(uint64_t ptr, RustBuffer agent, uint64_t listener, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_OPEN_VIEW
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_OPEN_VIEW
 uint64_t uniffi_hive_phone_ffi_fn_method_phone_open_view(uint64_t ptr, RustBuffer device, RustBuffer workspace, RustBuffer view, RustBuffer screen, uint64_t listener, int8_t surfaces, RustCallStatus *_Nonnull out_status
@@ -592,6 +654,66 @@ uint64_t uniffi_hive_phone_ffi_fn_method_phone_view_file(uint64_t ptr, RustBuffe
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_VIEWS
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_VIEWS
 uint64_t uniffi_hive_phone_ffi_fn_method_phone_views(uint64_t ptr, RustBuffer device, RustBuffer workspace
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_FILEPROGRESS
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_FILEPROGRESS
+uint64_t uniffi_hive_phone_ffi_fn_clone_fileprogress(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_FREE_FILEPROGRESS
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_FREE_FILEPROGRESS
+void uniffi_hive_phone_ffi_fn_free_fileprogress(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_INIT_CALLBACK_VTABLE_FILEPROGRESS
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_INIT_CALLBACK_VTABLE_FILEPROGRESS
+void uniffi_hive_phone_ffi_fn_init_callback_vtable_fileprogress(const UniffiVTableCallbackInterfaceFileProgress* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_FILEPROGRESS_CAME
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_FILEPROGRESS_CAME
+void uniffi_hive_phone_ffi_fn_method_fileprogress_came(uint64_t ptr, uint64_t bytes, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_SENTFILES
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_SENTFILES
+uint64_t uniffi_hive_phone_ffi_fn_clone_sentfiles(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_FREE_SENTFILES
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_FREE_SENTFILES
+void uniffi_hive_phone_ffi_fn_free_sentfiles(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_SENTFILES_FETCH
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_SENTFILES_FETCH
+uint64_t uniffi_hive_phone_ffi_fn_method_sentfiles_fetch(uint64_t ptr, RustBuffer file, uint64_t progress
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_SENTFILES_STOP
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_SENTFILES_STOP
+void uniffi_hive_phone_ffi_fn_method_sentfiles_stop(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_SENTFILESLISTENER
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_SENTFILESLISTENER
+uint64_t uniffi_hive_phone_ffi_fn_clone_sentfileslistener(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_FREE_SENTFILESLISTENER
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_FREE_SENTFILESLISTENER
+void uniffi_hive_phone_ffi_fn_free_sentfileslistener(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_INIT_CALLBACK_VTABLE_SENTFILESLISTENER
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_INIT_CALLBACK_VTABLE_SENTFILESLISTENER
+void uniffi_hive_phone_ffi_fn_init_callback_vtable_sentfileslistener(const UniffiVTableCallbackInterfaceSentFilesListener* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_SENTFILESLISTENER_LISTED
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_SENTFILESLISTENER_LISTED
+void uniffi_hive_phone_ffi_fn_method_sentfileslistener_listed(uint64_t ptr, RustBuffer files, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_VIEWLISTENER
@@ -1093,9 +1215,27 @@ uint16_t uniffi_hive_phone_ffi_checksum_method_connecting_words(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_EARLIER
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_EARLIER
+uint16_t uniffi_hive_phone_ffi_checksum_method_conversation_earlier(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_EARLIER_FROM
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_EARLIER_FROM
+uint16_t uniffi_hive_phone_ffi_checksum_method_conversation_earlier_from(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_STOP
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_STOP
 uint16_t uniffi_hive_phone_ffi_checksum_method_conversation_stop(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_UNFOLD
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_UNFOLD
+uint16_t uniffi_hive_phone_ffi_checksum_method_conversation_unfold(void
     
 );
 #endif
@@ -1129,6 +1269,12 @@ uint16_t uniffi_hive_phone_ffi_checksum_method_phone_close_agent(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_COMMANDS
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_COMMANDS
+uint16_t uniffi_hive_phone_ffi_checksum_method_phone_commands(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_DIFF
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_DIFF
 uint16_t uniffi_hive_phone_ffi_checksum_method_phone_diff(void
@@ -1138,6 +1284,12 @@ uint16_t uniffi_hive_phone_ffi_checksum_method_phone_diff(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_INTERRUPT
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_INTERRUPT
 uint16_t uniffi_hive_phone_ffi_checksum_method_phone_interrupt(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_SEND_MESSAGE
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_SEND_MESSAGE
+uint16_t uniffi_hive_phone_ffi_checksum_method_phone_send_message(void
     
 );
 #endif
@@ -1261,6 +1413,12 @@ uint16_t uniffi_hive_phone_ffi_checksum_method_phone_read_notice(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_SENT_FILES
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_SENT_FILES
+uint16_t uniffi_hive_phone_ffi_checksum_method_phone_sent_files(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_OPEN_VIEW
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_OPEN_VIEW
 uint16_t uniffi_hive_phone_ffi_checksum_method_phone_open_view(void
@@ -1276,6 +1434,30 @@ uint16_t uniffi_hive_phone_ffi_checksum_method_phone_view_file(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_VIEWS
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_VIEWS
 uint16_t uniffi_hive_phone_ffi_checksum_method_phone_views(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_FILEPROGRESS_CAME
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_FILEPROGRESS_CAME
+uint16_t uniffi_hive_phone_ffi_checksum_method_fileprogress_came(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_SENTFILES_FETCH
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_SENTFILES_FETCH
+uint16_t uniffi_hive_phone_ffi_checksum_method_sentfiles_fetch(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_SENTFILES_STOP
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_SENTFILES_STOP
+uint16_t uniffi_hive_phone_ffi_checksum_method_sentfiles_stop(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_SENTFILESLISTENER_LISTED
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_SENTFILESLISTENER_LISTED
+uint16_t uniffi_hive_phone_ffi_checksum_method_sentfileslistener_listed(void
     
 );
 #endif

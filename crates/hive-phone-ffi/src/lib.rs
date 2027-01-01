@@ -18,13 +18,18 @@ mod pairing;
 mod phone;
 mod push;
 mod records;
+mod sent_files;
 mod view;
 mod watch;
 
 pub use connect::{connects_with, Connecting};
-pub use control::{Diff, DiffFile, Frame, Start, StartOption, StartProgram, Startable};
+pub use control::{
+    Diff, DiffFile, Frame, Photo, SlashCommand, Start, StartOption, StartProgram, Startable,
+    TakenMessage,
+};
 pub use conversation::{
-    Conversation, ConversationEnded, ConversationListener, Entry, Said, Tool, ToolResult,
+    Conversation, ConversationEnded, ConversationListener, EarlierFrom, EarlierPage, Entry, Said,
+    Tool, ToolResult, UnfoldedTool,
 };
 pub use error::PhoneError;
 pub use home::{AgentMark, HomeChoices, HomeEntry, HomeShown, HomeTile, MarkShape};
@@ -34,6 +39,7 @@ pub use pairing::{pairs_with, PairsWith};
 pub use phone::Phone;
 pub use push::{Notice, PushAt, PushRefused, PushTold};
 pub use records::*;
+pub use sent_files::{FileProgress, SentFile, SentFiles, SentFilesListener};
 pub use view::{
     view_asks_lock, view_bridge, view_surfaces, Screen, ThemeMode, ViewEnded, ViewFile, ViewFonts,
     ViewInfo, ViewListener, ViewSession, ViewSurface, ViewTheme,

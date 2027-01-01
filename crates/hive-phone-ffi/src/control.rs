@@ -4,7 +4,7 @@
 //! carries it out as the person.
 
 use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine};
-use hive_phone::control;
+use hive_phone::{control, workspace};
 
 use crate::{on_runtime, phone::Phone, records::AgentRef, PhoneError};
 
@@ -104,6 +104,28 @@ impl From<control::Startable> for Startable {
     }
 }
 
+impl From<Photo> for control::Image {
+    fn from(p: Photo) -> Self {
+        Self {
+            kind: p.kind,
+            data: BASE64_STANDARD.encode(p.bytes),
+        }
+    }
+}
+
+/// A slash command an agent takes at its prompt, without its slash.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SlashCommand {
+    pub name: String,
+    pub description: Option<String>,
+}
+
+/// A message the computer took for an agent: `held` while it waits for the agent's turn to end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct TakenMessage {
+    pub held: bool,
+}
+
 impl From<Start> for control::Start {
     fn from(s: Start) -> Self {
         Self {
@@ -112,14 +134,7 @@ impl From<Start> for control::Start {
             prompt: s.prompt,
             model: s.model,
             mode: s.mode,
-            images: s
-                .photos
-                .into_iter()
-                .map(|p| control::Image {
-                    kind: p.kind,
-                    data: BASE64_STANDARD.encode(p.bytes),
-                })
-                .collect(),
+            images: s.photos.into_iter().map(control::Image::from).collect(),
             ..Self::default()
         }
     }
@@ -196,6 +211,42 @@ impl Phone {
         on_runtime(async move {
             let connection = connections.holding(&agent.device, &agent.workspace).await?;
             Ok(control::close(&connection, &agent.workspace, &agent.tile).await?)
+        })
+        .await
+    }
+
+    /// Send `agent` a message with `photos` (at most four), typed in as its next prompt, or into its
+    /// turn when it reads one there; none when no agent runs there.
+    pub async fn send_message(
+        &self,
+        agent: AgentRef,
+        text: String,
+        photos: Vec<Photo>,
+    ) -> Result<Option<TakenMessage>, PhoneError> {
+        let connections = self.connections.clone();
+        on_runtime(async move {
+            let connection = connections.holding(&agent.device, &agent.workspace).await?;
+            let images: Vec<_> = photos.into_iter().map(control::Image::from).collect();
+            let taken =
+                workspace::send(&connection, &agent.workspace, &agent.tile, &text, &images).await?;
+            Ok(taken.map(|taken| TakenMessage { held: taken.held }))
+        })
+        .await
+    }
+
+    /// The slash commands `agent` takes, by name.
+    pub async fn commands(&self, agent: AgentRef) -> Result<Vec<SlashCommand>, PhoneError> {
+        let connections = self.connections.clone();
+        on_runtime(async move {
+            let connection = connections.holding(&agent.device, &agent.workspace).await?;
+            let commands = control::commands(&connection, &agent.workspace, &agent.tile).await?;
+            Ok(commands
+                .into_iter()
+                .map(|c| SlashCommand {
+                    name: c.name,
+                    description: c.description,
+                })
+                .collect())
         })
         .await
     }

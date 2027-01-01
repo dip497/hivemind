@@ -16,7 +16,7 @@ use hive_phone::{
     connections::Connections,
     conversation::Entry,
     failure::Lost,
-    talking::{Listener, Talking},
+    talking::{EarlierFrom, Listener, Talking},
 };
 use serde_json::{json, Value};
 use support::{paired_with, tmp, until, Desk, SESSION, TILE, WORKSPACE};
@@ -178,4 +178,34 @@ async fn a_conversation_stopped_tells_nothing_more_not_even_what_was_on_its_way_
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(told.ids(), ["e1", "e2"]);
     assert!(told.ended.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn where_what_was_said_earlier_ends_is_kept_across_a_dropped_connection_and_is_its_sessions_alone(
+) {
+    let desk = Desk::start(45).await;
+    *desk.before.lock().unwrap() = Some(700);
+    let phone = paired_with(&tmp("earlier"), &desk);
+    let connections = Connections::new(phone.clone(), || {});
+    connections.foreground();
+    desk.say(910, entry("e1", "person", "fix the nav"));
+    let told = Arc::new(Told::default());
+    let talking = Talking::start(&connections, &desk.id, WORKSPACE, TILE, told.clone());
+    assert!(until(Duration::from_secs(10), || told.ids() == ["e1"]).await);
+    let from = Some(EarlierFrom {
+        session: SESSION.into(),
+        before: 700,
+    });
+    assert_eq!(talking.earlier(), from);
+
+    desk.drop_connections();
+    let asked = || desk.asked_from.lock().unwrap().len() == 2;
+    assert!(until(Duration::from_secs(10), asked).await);
+    desk.say(920, entry("e2", "agent", "On it."));
+    assert!(until(Duration::from_secs(10), || told.ids().len() == 2).await);
+    assert_eq!(talking.earlier(), from);
+
+    desk.begin("s2", vec![(5, entry("e3", "person", "now the footer"))]);
+    assert!(until(Duration::from_secs(10), || told.ids().len() == 3).await);
+    assert_eq!(talking.earlier(), None);
 }

@@ -6,12 +6,13 @@
 use std::sync::Arc;
 
 use hive_phone::{
+    connections::Connections,
     conversation,
     failure::Lost,
     talking::{Listener, Talking},
 };
 
-use crate::{phone::Phone, records::AgentRef, RUNTIME};
+use crate::{on_runtime, phone::Phone, records::AgentRef, PhoneError, RUNTIME};
 
 /// A tool the agent used: the use, by its id; the tool, by its name; and what the use is about (a
 /// file, a command, …) when it says.
@@ -129,15 +130,109 @@ impl Listener for Listening {
     }
 }
 
+/// Where what was said earlier in the agent's session ends, to ask for the page before it.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct EarlierFrom {
+    pub session: String,
+    pub before: u64,
+}
+
+/// A page of what was said earlier, oldest first, and where what was said before it ends: none
+/// when it is the first.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct EarlierPage {
+    pub entries: Vec<Entry>,
+    pub from: Option<EarlierFrom>,
+}
+
+/// A tool's use unfolded: its input and what it gave back whole; `truncated` when the device cut
+/// either.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct UnfoldedTool {
+    pub name: String,
+    pub input: Option<String>,
+    pub output: Option<String>,
+    pub failed: bool,
+    pub truncated: bool,
+}
+
+impl From<conversation::Unfolded> for UnfoldedTool {
+    fn from(u: conversation::Unfolded) -> Self {
+        Self {
+            name: u.name,
+            input: u.input.or(u.about),
+            failed: u.result.as_ref().is_some_and(|given| given.error),
+            output: u.result.map(|given| given.text),
+            truncated: u.truncated,
+        }
+    }
+}
+
 /// A conversation followed until stopped.
 #[derive(uniffi::Object)]
-pub struct Conversation(Talking);
+pub struct Conversation {
+    talking: Talking,
+    connections: Connections,
+    agent: AgentRef,
+}
 
 #[uniffi::export]
 impl Conversation {
     /// It is told no more.
     pub fn stop(&self) {
-        self.0.stop()
+        self.talking.stop()
+    }
+
+    /// Where what was said before the first entry told of the session now ends; none when nothing
+    /// was. To read at each telling anew.
+    pub fn earlier_from(&self) -> Option<EarlierFrom> {
+        let from = self.talking.earlier()?;
+        Some(EarlierFrom {
+            session: from.session,
+            before: from.before,
+        })
+    }
+
+    /// The page of what was said just before `from`.
+    pub async fn earlier(&self, from: EarlierFrom) -> Result<EarlierPage, PhoneError> {
+        let (connections, agent) = (self.connections.clone(), self.agent.clone());
+        on_runtime(async move {
+            let connection = connections.holding(&agent.device, &agent.workspace).await?;
+            let page = conversation::earlier(
+                &connection,
+                &agent.workspace,
+                &agent.tile,
+                &from.session,
+                from.before,
+            )
+            .await?;
+            Ok(EarlierPage {
+                entries: page
+                    .entries
+                    .into_iter()
+                    .filter_map(Entry::from_core)
+                    .collect(),
+                from: (page.before > 0).then_some(EarlierFrom {
+                    session: from.session,
+                    before: page.before,
+                }),
+            })
+        })
+        .await
+    }
+
+    /// The tool use `id`, whole.
+    pub async fn unfold(&self, id: String) -> Result<UnfoldedTool, PhoneError> {
+        let (connections, agent) = (self.connections.clone(), self.agent.clone());
+        on_runtime(async move {
+            let connection = connections.holding(&agent.device, &agent.workspace).await?;
+            Ok(
+                conversation::tool(&connection, &agent.workspace, &agent.tile, &id)
+                    .await?
+                    .into(),
+            )
+        })
+        .await
     }
 }
 
@@ -154,7 +249,11 @@ impl Phone {
         let listening = Arc::new(Listening(listener));
         let (device, workspace, tile) = (&agent.device, &agent.workspace, &agent.tile);
         let talking = Talking::start(&self.connections, device, workspace, tile, listening);
-        Arc::new(Conversation(talking))
+        Arc::new(Conversation {
+            talking,
+            connections: self.connections.clone(),
+            agent,
+        })
     }
 }
 
@@ -267,6 +366,39 @@ mod tests {
         for (said, handed) in cases {
             assert_eq!(Entry::from_core(said), handed);
         }
+    }
+
+    #[test]
+    fn an_unfolded_tool_shows_what_it_is_about_when_its_input_is_not_told() {
+        let told = conversation::Unfolded {
+            name: "Bash".into(),
+            about: Some("make all".into()),
+            input: None,
+            result: Some(conversation::Given {
+                text: "no rule".into(),
+                error: true,
+            }),
+            truncated: true,
+        };
+        let whole = conversation::Unfolded {
+            input: Some("{\"command\":\"make all\"}".into()),
+            result: None,
+            truncated: false,
+            ..told.clone()
+        };
+        assert_eq!(
+            UnfoldedTool::from(told),
+            UnfoldedTool {
+                name: "Bash".into(),
+                input: Some("make all".into()),
+                output: Some("no rule".into()),
+                failed: true,
+                truncated: true,
+            }
+        );
+        let whole = UnfoldedTool::from(whole);
+        assert_eq!(whole.input.as_deref(), Some("{\"command\":\"make all\"}"));
+        assert_eq!((whole.output, whole.failed), (None, false));
     }
 
     #[test]
