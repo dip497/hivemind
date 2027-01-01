@@ -39,5 +39,12 @@ test("a project's page opens in its Browser tile, a document in its own app, the
     ["docs/index.html", "browser"], ["spec.pdf", "app"], ["src/main.ts", "editor"], ["Makefile", "editor"], ["logo.png", "editor"],
     ["/other/index.html", "editor"], ["/other/spec.pdf", "app"], ["/other/QA-scope-8.7.9.xlsx", "app"], ["Plan.DOCX", "app"], ["demo.mov", "app"],
     ["app.zip", "app"], ["data.csv", "editor"], ["server.key", "editor"], [".numbers", "editor"],
-  ] as const) assert.equal(opensIn(tab), where, tab);
+  ] as const) assert.equal(opensIn(tab, "hivemind"), where, tab);
+});
+
+test("with files set to the default app, all an app may open goes there; a script or an unknown type stays in the Code tile", () => {
+  for (const [tab, where] of [
+    ["docs/index.html", "app"], ["src/main.ts", "app"], ["logo.png", "app"], ["/other/data.csv", "app"], ["spec.pdf", "app"],
+    ["run.command", "editor"], ["deploy.sh", "editor"], ["tool.py", "editor"], ["a.js", "editor"], ["Makefile", "editor"],
+  ] as const) assert.equal(opensIn(tab, "default-app"), where, tab);
 });

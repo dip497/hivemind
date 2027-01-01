@@ -1,5 +1,6 @@
 import { withoutTrailingSlashes } from "@hivemind/core/remote-uri";
-import { isForAnotherApp, isOutside } from "../../shared/file-path";
+import type { OpenChoice } from "@hivemind/core/settings-schema";
+import { isForAnotherApp, isOpenedByApps, isOutside } from "../../shared/file-path";
 
 export function isHtmlPath(path: string): boolean {
   return /\.(html|htm)$/i.test(stripLineSuffix(path));
@@ -20,9 +21,10 @@ export function htmlFileUrl(repoPath: string, relPath: string): string | null {
 }
 
 /** Where a file opens, `tab` being its full path when it is outside the project: a page of the project
- *  in its Browser tile, what only another app shows in that app, anything else in the Code tile. */
-export function opensIn(tab: string): "browser" | "editor" | "app" {
-  if (isForAnotherApp(tab)) return "app";
+ *  in its Browser tile, what only another app shows in that app, anything else in the Code tile.
+ *  With `files` at the default app, all an app may open goes there; a script stays in the Code tile. */
+export function opensIn(tab: string, files: OpenChoice): "browser" | "editor" | "app" {
+  if (isForAnotherApp(tab) || (files === "default-app" && isOpenedByApps(tab))) return "app";
   return isHtmlPath(tab) && !isOutside(tab) ? "browser" : "editor";
 }
 

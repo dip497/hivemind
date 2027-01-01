@@ -227,3 +227,34 @@ test("a document opens in the system's default app, outside the project too; wha
   await code().getByRole("button", { name: "Open in default app" }).dispatchEvent("click");
   await expect.poll(opened, { timeout: 5_000 }).toEqual([`open ${path.join(repo, "a.ts")}`]);
 });
+
+test("with Links and files set to the system's apps, a link goes to the browser and a file to its app; a script stays in the Code tile", async () => {
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as unknown as { opened: string[] };
+    g.opened = [];
+    shell.openPath = async (p) => { g.opened.push(`open ${p}`); return ""; };
+    shell.openExternal = async (u) => { g.opened.push(`browse ${u}`); };
+  });
+  const opened = () => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.splice(0));
+  fs.writeFileSync(path.join(repo, "deploy.sh"), "echo deploy\n");
+  const url = "http://127.0.0.1:9/page";
+  // With the Browser tool off, a link has no tile to open in and goes to the system's browser anyway.
+  await page.evaluate(() => window.hive.settingsSet("plugins.state.tool:@hivemind/web", { enabled: true }));
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("hivemind:open-settings", { detail: { page: "opening" } })));
+  for (const [label, choice] of [["Links", "Default browser"], ["Files", "Default app"]] as const) {
+    await page.getByLabel(label, { exact: true }).click();
+    await page.getByRole("option", { name: choice }).click();
+    await expect(page.getByLabel(label, { exact: true })).toHaveText(choice);
+  }
+  if (process.env.HM_SHOT) await page.screenshot({ path: process.env.HM_SHOT });
+  await page.getByRole("dialog").getByRole("button", { name: /close/i }).click();
+  await expect(page.getByLabel("Links", { exact: true })).toHaveCount(0);
+  await printAndOpen(url);
+  await expect.poll(opened, { timeout: 5_000 }).toEqual([`browse ${url}`]);
+  await expect(page.locator(".react-flow__node-browser")).toHaveCount(0);
+  await printAndOpen("README.md:80");
+  await expect.poll(opened, { timeout: 5_000 }).toEqual([`open ${path.join(repo, "README.md")}`]);
+  await printAndOpen("deploy.sh");
+  await expect(tab("deploy.sh")).toHaveAttribute("aria-selected", "true", { timeout: 10_000 });
+  expect(await opened()).toEqual([]);
+});

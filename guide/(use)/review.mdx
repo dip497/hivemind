@@ -104,6 +104,24 @@ shown in their folder, and you open them from there.
 Only the app on the computer that has the file can open it. The browser and phone pages, people you
 share a workspace with, and frames on another machine stay inside the project's folder.
 
+## Choose where links and files open
+
+Links and files you click in a terminal open in Hivemind. To send them to your computer's own apps:
+
+1. Open **Settings → Links and files**.
+2. Set **Links** to **Default browser**, **Files** to **Default app**, or both.
+3. Check: **⌘ + click** (**Ctrl + click**) a link in a terminal. It opens in your browser.
+
+Or from a terminal:
+
+```bash
+hive config set open.links '"default-app"'
+hive config set open.files '"default-app"'     # '"hivemind"' puts either back
+```
+
+With the Browser tool off, links open in your default browser whatever this says. Scripts and types Hivemind does not know still open in the Code tile. A file in a frame on another
+machine, or opened from the browser page, stays in Hivemind.
+
 ## Leave notes on a web page
 
 1. In a Browser tile, open the page and press the notes button in its toolbar.
