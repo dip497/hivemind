@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readPath, tabPath } from "../../src/shared/file-path";
+import path from "node:path";
+import { onAnotherComputer, readPath, tabPath } from "../../src/shared/file-path";
 import { foundPaths, possiblePaths } from "../../src/renderer/src/terminal-file-links";
 
 test("a printed path is read with its place, whatever wrote it", () => {
@@ -24,6 +25,19 @@ test("one file is one tab: named from the project's folder inside it, in full ou
     ["machine://box/home/me/w", "/home/me/w/a.ts", "a.ts"],
     ["C:\\w", "C:\\w\\src\\a.ts", "src/a.ts"],
   ] as const) assert.equal(tabPath(repo, path), tab, path);
+});
+
+test("a printed path names another computer only when it leaves the project's own share", () => {
+  for (const [folder, asked, other] of [
+    ["C:\\w", "\\\\evil\\share\\a.ts", true],
+    ["C:\\w", "//evil/share/a.ts", true],
+    ["C:\\w", readPath("file:////evil/share/a.ts").path, true],
+    ["C:\\w", "\\\\?\\UNC\\evil\\share\\a.ts", true],
+    ["\\\\nas\\work\\w", "\\\\evil\\work\\a.ts", true],
+    ["\\\\nas\\work\\w", "src/a.ts", false],
+    ["\\\\nas\\work\\w", "\\\\NAS\\work\\b.ts", false],
+    ["C:\\w", "D:\\a.ts", false],
+  ] as const) assert.equal(onAnotherComputer(folder, path.win32.resolve(folder, asked)), other, asked);
 });
 
 /** What a line links to when exactly these exist. */

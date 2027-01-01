@@ -9,7 +9,7 @@ import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { FileContents, FoundFile } from "../shared/ipc.js";
-import { imageType } from "../shared/file-path.js";
+import { imageType, onAnotherComputer } from "../shared/file-path.js";
 import { handle, handleEffect, on } from "./app-ipc.js";
 import { dialogStart, rememberPick } from "./dialog-start.js";
 import { appWindowOf } from "./windows.js";
@@ -24,6 +24,8 @@ function absolute(file: unknown): string {
 
 async function find(folder: string, asked: string): Promise<FoundFile | null> {
   const at = path.resolve(folder, asked === "~" || asked.startsWith("~/") ? path.join(os.homedir(), asked.slice(1)) : asked);
+  // A path is looked for as soon as the pointer is over it, and any program can print one.
+  if (onAnotherComputer(folder, at)) return null;
   const st = await fsp.stat(at).catch(() => null);
   return st?.isFile() ? { path: at, kind: "file" } : st?.isDirectory() ? { path: at, kind: "folder" } : null;
 }

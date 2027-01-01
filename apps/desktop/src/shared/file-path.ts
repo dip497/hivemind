@@ -50,6 +50,13 @@ export function tabPath(repo: string, path: string): string {
   return clean.startsWith(`${root}/`) ? clean.slice(root.length + 1) : clean;
 }
 
+/** `at`, a full path, is on a Windows share (`\\host\share`) other than the one `folder` is on. Even
+ *  looking whether it is there signs this computer in to that host. */
+export function onAnotherComputer(folder: string, at: string): boolean {
+  const share = (p: string) => /^[\\/]{2}[^\\/]*[\\/]*[^\\/]*/.exec(p)?.[0].toLowerCase();
+  return share(at) !== undefined && share(at) !== share(folder);
+}
+
 /** A tab's file is outside its repo: named by its full path. */
 export const isOutside = (tab: string): boolean => tab.startsWith("/") || /^[A-Za-z]:[\\/]/.test(tab);
 
