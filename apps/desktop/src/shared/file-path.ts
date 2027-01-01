@@ -63,14 +63,15 @@ export const isOutside = (tab: string): boolean => tab.startsWith("/") || /^[A-Z
 const types = (list: string) => new Set(list.trim().split(/\s+/));
 /** What neither the Code tile nor a Browser tile shows and another app does: a click on one opens it there. */
 const DOCUMENTS = types(`
-  pdf ps eps djvu epub mobi azw3 rtf rtfd doc docx dot dotx odt ott pages xls xlsx xlsb xlt xltx ods ots numbers
-  ppt pptx pps ppsx pot potx odp otp odg vsd vsdx one msg
+  pdf djvu epub mobi azw3 rtf rtfd doc docx dot dotx odt ott pages xls xlsx xlt xltx ods ots numbers
+  ppt pptx pps ppsx pot potx odp otp odg vsd vsdx msg
   mp4 m4v mov webm avi mkv wmv mpg mpeg 3gp mp3 m4a aac wav aif aiff flac ogg oga opus mid midi
-  heic heif tif tiff psd ai xd fig sketch indd afdesign afphoto raw cr2 cr3 nef arw dng stl fbx glb usdz dwg skp blend
-  ttf otf woff woff2 parquet sqlite sqlite3 db mdb accdb sav dta rdata kmz
+  heic heif tif tiff psd ai xd fig sketch indd afdesign afphoto raw cr2 cr3 nef arw dng stl fbx glb usdz dwg skp
+  ttf otf woff woff2 parquet sqlite sqlite3 db sav dta kmz
 `);
-/** Files that hold no text and that no app should open for a click: packed, installed or run. */
-const PACKED = types("zip tar gz tgz bz2 xz rar 7z zst iso exe msi dmg pkg deb rpm apk app so dylib dll wasm bin o a lib pyc class jar xlsm xltm docm dotm pptm potm ppsm xlam");
+/** Files that hold no text and that no app should open for a click: packed, installed or run, or a
+ *  document that can carry code its app runs. */
+const PACKED = types("zip tar gz tgz bz2 xz rar 7z zst iso exe msi dmg pkg deb rpm apk app so dylib dll wasm bin o a lib pyc class jar xlsm xltm docm dotm pptm potm ppsm xlam xlsb mdb accdb rdata rda one blend ps eps");
 /** Text an app opens without running it: no script, whose own app on some system runs it. */
 const PLAIN = types(`
   html htm md markdown txt text log csv tsv json jsonc yaml yml toml ini cfg conf xml svg tex bib srt vtt diff patch
