@@ -12,6 +12,7 @@ mod control;
 mod conversation;
 mod error;
 mod home;
+mod look;
 mod markdown;
 mod overview;
 mod pairing;
@@ -33,6 +34,7 @@ pub use conversation::{
 };
 pub use error::PhoneError;
 pub use home::{AgentMark, HomeChoices, HomeEntry, HomeShown, HomeTile, MarkShape};
+pub use look::{ComputerLook, TerminalLook, Wallpaper};
 pub use markdown::{markdown, BlockKind, ColumnAlign, ListMarker, TextBlock, TextRun};
 pub use overview::{Following, OverviewListener};
 pub use pairing::{pairs_with, PairsWith};

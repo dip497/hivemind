@@ -1932,6 +1932,22 @@ public protocol PhoneProtocol: AnyObject, Sendable {
     func conversation(agent: AgentRef, listener: ConversationListener)  -> Conversation
     
     /**
+     * How the first of the person's computers that says so looks; none while none has said. To
+     * read again when the overview changes.
+     */
+    func look()  -> ComputerLook?
+    
+    /**
+     * The file at `path` of the live wallpaper `device` draws now, served as a view's is.
+     */
+    func wallpaperFile(device: String, workspace: String, path: String) async throws  -> ViewFile
+    
+    /**
+     * The photo or video `device` has for its wallpaper, while it is still `revision`.
+     */
+    func wallpaperMedia(device: String, workspace: String, revision: String) async throws  -> Data
+    
+    /**
      * Answer what `agent` waits on the person for, the wait that began at `since`: whether it
      * landed; not when it waits on that no more, or was answered.
      */
@@ -2280,6 +2296,57 @@ open func conversation(agent: AgentRef, listener: ConversationListener) -> Conve
         FfiConverterTypeConversationListener_lower(listener),uniffiCallStatus
     )
 })
+}
+    
+    /**
+     * How the first of the person's computers that says so looks; none while none has said. To
+     * read again when the overview changes.
+     */
+open func look() -> ComputerLook?  {
+    return try!  FfiConverterOptionTypeComputerLook.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_hive_phone_ffi_fn_method_phone_look(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The file at `path` of the live wallpaper `device` draws now, served as a view's is.
+     */
+open func wallpaperFile(device: String, workspace: String, path: String)async throws  -> ViewFile  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_hive_phone_ffi_fn_method_phone_wallpaper_file(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(device),FfiConverterString.lower(workspace),FfiConverterString.lower(path)
+                )
+            },
+            pollFunc: ffi_hive_phone_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_hive_phone_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_hive_phone_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeViewFile_lift,
+            errorHandler: FfiConverterTypePhoneError_lift
+        )
+}
+    
+    /**
+     * The photo or video `device` has for its wallpaper, while it is still `revision`.
+     */
+open func wallpaperMedia(device: String, workspace: String, revision: String)async throws  -> Data  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_hive_phone_ffi_fn_method_phone_wallpaper_media(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(device),FfiConverterString.lower(workspace),FfiConverterString.lower(revision)
+                )
+            },
+            pollFunc: ffi_hive_phone_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_hive_phone_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_hive_phone_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterData.lift,
+            errorHandler: FfiConverterTypePhoneError_lift
+        )
 }
     
     /**
@@ -4311,6 +4378,80 @@ public func FfiConverterTypeChoice_lift(_ buf: RustBuffer) throws -> Choice {
 #endif
 public func FfiConverterTypeChoice_lower(_ value: Choice) -> RustBuffer {
     return FfiConverterTypeChoice.lower(value)
+}
+
+
+/**
+ * How `device` looks: dark or light, its colours by token and its terminal's, each `#rrggbb`, and
+ * its wallpaper; `workspace`, one it holds, to ask the wallpaper's files through.
+ */
+public struct ComputerLook: Equatable, Hashable {
+    public var device: String
+    public var workspace: String?
+    public var dark: Bool
+    public var colors: [String: String]
+    public var terminal: TerminalLook
+    public var wallpaper: Wallpaper
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(device: String, workspace: String?, dark: Bool, colors: [String: String], terminal: TerminalLook, wallpaper: Wallpaper) {
+        self.device = device
+        self.workspace = workspace
+        self.dark = dark
+        self.colors = colors
+        self.terminal = terminal
+        self.wallpaper = wallpaper
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ComputerLook: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeComputerLook: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ComputerLook {
+        return
+            try ComputerLook(
+                device: FfiConverterString.read(from: &buf), 
+                workspace: FfiConverterOptionString.read(from: &buf), 
+                dark: FfiConverterBool.read(from: &buf), 
+                colors: FfiConverterDictionaryStringString.read(from: &buf), 
+                terminal: FfiConverterTypeTerminalLook.read(from: &buf), 
+                wallpaper: FfiConverterTypeWallpaper.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ComputerLook, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.device, into: &buf)
+        FfiConverterOptionString.write(value.workspace, into: &buf)
+        FfiConverterBool.write(value.dark, into: &buf)
+        FfiConverterDictionaryStringString.write(value.colors, into: &buf)
+        FfiConverterTypeTerminalLook.write(value.terminal, into: &buf)
+        FfiConverterTypeWallpaper.write(value.wallpaper, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeComputerLook_lift(_ buf: RustBuffer) throws -> ComputerLook {
+    return try FfiConverterTypeComputerLook.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeComputerLook_lower(_ value: ComputerLook) -> RustBuffer {
+    return FfiConverterTypeComputerLook.lower(value)
 }
 
 
@@ -6560,6 +6701,78 @@ public func FfiConverterTypeTakenMessage_lower(_ value: TakenMessage) -> RustBuf
 }
 
 
+public struct TerminalLook: Equatable, Hashable {
+    public var background: String
+    public var foreground: String
+    public var cursor: String
+    public var selection: String
+    /**
+     * The 16 standard colours.
+     */
+    public var ansi: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(background: String, foreground: String, cursor: String, selection: String, 
+        /**
+         * The 16 standard colours.
+         */ansi: [String]) {
+        self.background = background
+        self.foreground = foreground
+        self.cursor = cursor
+        self.selection = selection
+        self.ansi = ansi
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension TerminalLook: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTerminalLook: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TerminalLook {
+        return
+            try TerminalLook(
+                background: FfiConverterString.read(from: &buf), 
+                foreground: FfiConverterString.read(from: &buf), 
+                cursor: FfiConverterString.read(from: &buf), 
+                selection: FfiConverterString.read(from: &buf), 
+                ansi: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: TerminalLook, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.background, into: &buf)
+        FfiConverterString.write(value.foreground, into: &buf)
+        FfiConverterString.write(value.cursor, into: &buf)
+        FfiConverterString.write(value.selection, into: &buf)
+        FfiConverterSequenceString.write(value.ansi, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTerminalLook_lift(_ buf: RustBuffer) throws -> TerminalLook {
+    return try FfiConverterTypeTerminalLook.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTerminalLook_lower(_ value: TerminalLook) -> RustBuffer {
+    return FfiConverterTypeTerminalLook.lower(value)
+}
+
+
 /**
  * One block: what it is, inside how many lists (`depth`) and quotes (`quote`), the marker of the
  * list item it starts, and whether it runs right to left.
@@ -7411,6 +7624,91 @@ public func FfiConverterTypeWaiting_lift(_ buf: RustBuffer) throws -> Waiting {
 #endif
 public func FfiConverterTypeWaiting_lower(_ value: Waiting) -> RustBuffer {
     return FfiConverterTypeWaiting.lower(value)
+}
+
+
+/**
+ * The wallpaper: a built-in scene's name (`none` for none), `image`, `video`, or a package's live
+ * wallpaper (`@owner/package/name`); brightness and tints in percent, a tint none while what it
+ * covers is not see-through.
+ */
+public struct Wallpaper: Equatable, Hashable {
+    public var kind: String
+    public var colour: Bool
+    public var brightness: UInt8
+    public var motion: Bool
+    public var panelTint: UInt8?
+    public var contentTint: UInt8?
+    /**
+     * Which photo or video it is, to ask for it and to keep it by.
+     */
+    public var revision: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kind: String, colour: Bool, brightness: UInt8, motion: Bool, panelTint: UInt8?, contentTint: UInt8?, 
+        /**
+         * Which photo or video it is, to ask for it and to keep it by.
+         */revision: String?) {
+        self.kind = kind
+        self.colour = colour
+        self.brightness = brightness
+        self.motion = motion
+        self.panelTint = panelTint
+        self.contentTint = contentTint
+        self.revision = revision
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Wallpaper: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWallpaper: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Wallpaper {
+        return
+            try Wallpaper(
+                kind: FfiConverterString.read(from: &buf), 
+                colour: FfiConverterBool.read(from: &buf), 
+                brightness: FfiConverterUInt8.read(from: &buf), 
+                motion: FfiConverterBool.read(from: &buf), 
+                panelTint: FfiConverterOptionUInt8.read(from: &buf), 
+                contentTint: FfiConverterOptionUInt8.read(from: &buf), 
+                revision: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Wallpaper, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterBool.write(value.colour, into: &buf)
+        FfiConverterUInt8.write(value.brightness, into: &buf)
+        FfiConverterBool.write(value.motion, into: &buf)
+        FfiConverterOptionUInt8.write(value.panelTint, into: &buf)
+        FfiConverterOptionUInt8.write(value.contentTint, into: &buf)
+        FfiConverterOptionString.write(value.revision, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWallpaper_lift(_ buf: RustBuffer) throws -> Wallpaper {
+    return try FfiConverterTypeWallpaper.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWallpaper_lower(_ value: Wallpaper) -> RustBuffer {
+    return FfiConverterTypeWallpaper.lower(value)
 }
 
 
@@ -9218,6 +9516,30 @@ public func FfiConverterTypeWaitKind_lower(_ value: WaitKind) -> RustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionUInt8: FfiConverterRustBuffer {
+    typealias SwiftType = UInt8?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterUInt8.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterUInt8.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
     typealias SwiftType = UInt32?
 
@@ -9306,6 +9628,30 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterString.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeComputerLook: FfiConverterRustBuffer {
+    typealias SwiftType = ComputerLook?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeComputerLook.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeComputerLook.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -10655,6 +11001,15 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_phone_conversation() != 45358) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_phone_look() != 64923) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_phone_wallpaper_file() != 15447) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_phone_wallpaper_media() != 54173) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_phone_answer() != 5893) {

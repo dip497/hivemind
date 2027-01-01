@@ -551,6 +551,21 @@ uint64_t uniffi_hive_phone_ffi_fn_method_phone_startable(uint64_t ptr, RustBuffe
 uint64_t uniffi_hive_phone_ffi_fn_method_phone_conversation(uint64_t ptr, RustBuffer agent, uint64_t listener, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_LOOK
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_LOOK
+RustBuffer uniffi_hive_phone_ffi_fn_method_phone_look(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_WALLPAPER_FILE
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_WALLPAPER_FILE
+uint64_t uniffi_hive_phone_ffi_fn_method_phone_wallpaper_file(uint64_t ptr, RustBuffer device, RustBuffer workspace, RustBuffer path
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_WALLPAPER_MEDIA
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_WALLPAPER_MEDIA
+uint64_t uniffi_hive_phone_ffi_fn_method_phone_wallpaper_media(uint64_t ptr, RustBuffer device, RustBuffer workspace, RustBuffer revision
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_ANSWER
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_PHONE_ANSWER
 uint64_t uniffi_hive_phone_ffi_fn_method_phone_answer(uint64_t ptr, RustBuffer agent, uint64_t since, RustBuffer answer
@@ -1308,6 +1323,24 @@ uint16_t uniffi_hive_phone_ffi_checksum_method_phone_startable(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_CONVERSATION
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_CONVERSATION
 uint16_t uniffi_hive_phone_ffi_checksum_method_phone_conversation(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_LOOK
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_LOOK
+uint16_t uniffi_hive_phone_ffi_checksum_method_phone_look(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_WALLPAPER_FILE
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_WALLPAPER_FILE
+uint16_t uniffi_hive_phone_ffi_checksum_method_phone_wallpaper_file(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_WALLPAPER_MEDIA
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_PHONE_WALLPAPER_MEDIA
+uint16_t uniffi_hive_phone_ffi_checksum_method_phone_wallpaper_media(void
     
 );
 #endif
