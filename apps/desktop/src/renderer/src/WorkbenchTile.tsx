@@ -9,7 +9,7 @@
  * Canvas owns the persisted open-tab list.
  */
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { GripVertical, Files, GitCompare, Search } from "./components/icons";
+import { FolderOpen, GripVertical, Files, GitCompare, Search } from "./components/icons";
 import { Button } from "./components/ui/button";
 import { HeaderPinButton, type PinRect } from "./canvas-nodes";
 import { FileTreeTile } from "./FileTreeTile";
@@ -17,12 +17,16 @@ import { EditorTile } from "./EditorTile";
 import type { EditorReveal, HistoryRequest } from "./tiles/api";
 import { FindPanel } from "./code/FindPanel";
 import { QuickOpen } from "./code/QuickOpen";
+import { filesHere } from "./file-access";
+import { useShown } from "./multiplayer/shown";
+import { tabPath } from "../../shared/file-path";
+import { keyLabel } from "./shortcut";
 
 const DiffTile = lazy(() => import("./DiffTile").then((m) => ({ default: m.DiffTile })));
 
 interface Props {
   repoPath: string;
-  /** Repo-relative paths open as tabs in the embedded editor (Canvas owns this). */
+  /** The embedded editor's tabs (Canvas owns this): paths in the repo, and full paths of files outside it. */
   tabs: string[];
   /** Open a file as a tab (Canvas dedupes). */
   onOpenFile: (path: string) => void;
@@ -39,7 +43,7 @@ interface Props {
   startOnChanges?: boolean;
   /** Changes compares these two branches (a hand-off) rather than the working tree. */
   compare?: { base: string; head: string };
-  /** A line to show, from the frame's Search tile. */
+  /** A file asked for from outside: the frame's Search tile, a path a terminal printed. */
   reveal?: EditorReveal;
 }
 
@@ -80,7 +84,7 @@ export function WorkbenchTile({ repoPath, tabs, onOpenFile, onOpenInBrowser, onC
     setActiveReq({ path, seq: ++reqSeq.current, ...opts }); // and always focus it
   };
 
-  // A line asked for from outside (the frame's Search tile): open that file there, once per ask.
+  // A file asked for from outside: bring it forward, at its line when it has one, once per ask.
   useEffect(() => {
     if (!reveal) return;
     setActiveReq({ path: reveal.path, seq: ++reqSeq.current, line: reveal.line, col: reveal.col });
@@ -89,10 +93,20 @@ export function WorkbenchTile({ repoPath, tabs, onOpenFile, onOpenInBrowser, onC
 
   // Go to file (Ctrl+P) and Find in files (Ctrl+Shift+F), as in VS Code, while focus is in this tile.
   const [quickOpen, setQuickOpen] = useState(false);
+  // Any file on this computer (⌘O / Ctrl+O, as in every editor).
+  const { repo: shownRepo } = useShown();
+  const here = filesHere(repoPath, shownRepo);
+  const pickFile = async () => {
+    const file = await here?.pick(repoPath);
+    if (!file) return;
+    setPanel((p) => (p === "changes" ? "explorer" : p));
+    selectFile(tabPath(repoPath, file));
+  };
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === "p" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); setQuickOpen(true); }
+    else if (k === "o" && !e.shiftKey && here) { e.preventDefault(); e.stopPropagation(); void pickFile(); }
     else if (k === "f" && e.shiftKey) { e.preventDefault(); e.stopPropagation(); setPanel("search"); setCollapsed(false); }
   };
 
@@ -137,6 +151,11 @@ export function WorkbenchTile({ repoPath, tabs, onOpenFile, onOpenInBrowser, onC
         <span className="font-semibold text-[var(--color-fg)]">Code</span>
         <span className="text-[var(--color-fg3)] truncate">· {repoName}</span>
         <span className="ml-auto flex items-center gap-1.5">
+          {here && (
+            <Button variant="ghost" size="micro" className="nodrag" onClick={() => void pickFile()} title={`Open any file on this computer (${keyLabel("mod+o")})`} data-code-open-file>
+              <FolderOpen /> Open file
+            </Button>
+          )}
           <HeaderPinButton pinned={pinned} onToggle={onTogglePin} />
           <Button
             variant="ghost"
@@ -204,7 +223,7 @@ export function WorkbenchTile({ repoPath, tabs, onOpenFile, onOpenInBrowser, onC
             onShowHistory={showHistory}
             embedded
           />
-          <QuickOpen repoPath={repoPath} open={quickOpen} onOpenChange={setQuickOpen} onPick={(p) => selectFile(p)} />
+          <QuickOpen repoPath={repoPath} open={quickOpen} onOpenChange={setQuickOpen} onPick={(p, at) => { setPanel((was) => (was === "changes" ? "explorer" : was)); selectFile(p, at); }} />
           {/* Changes is the Diff tile itself, over the editor (kept mounted, so
               unsaved edits survive); opening a file edits it in the editor. */}
           {panel === "changes" && !collapsed && (

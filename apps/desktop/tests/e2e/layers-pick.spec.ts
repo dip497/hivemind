@@ -46,6 +46,8 @@ test.beforeAll(async () => {
     env: { ...process.env, HOME: path.join(dir, "home"), XDG_CONFIG_HOME: path.join(dir, "xdg"), SHELL: "/bin/sh" },
   });
   page = await app.firstWindow();
+  // On a person's own desktop, their mouse over the window is no part of the test.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setIgnoreMouseEvents(true));
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.waitForSelector(".react-flow", { timeout: 15_000 });
   frameA = await addFrame();
@@ -72,11 +74,11 @@ const tilesOnCanvas = () => page.locator(".react-flow__node-terminal").evaluateA
 test("Ctrl+click picks rows one at a time, Shift+click picks the run between, Escape lets them go", async () => {
   const [a, b, c, d] = await order(frameA);
   await row(a!).click();
-  await row(c!).click({ modifiers: ["Control"] });
+  await row(c!).click({ modifiers: ["ControlOrMeta"] });
   // The first Ctrl+click keeps the tile already chosen.
   expect((await picked()).sort()).toEqual([a!, c!].sort());
   await expect(bar().locator("[data-layers-picked-count]")).toHaveText("2 selected");
-  await row(c!).click({ modifiers: ["Control"] });
+  await row(c!).click({ modifiers: ["ControlOrMeta"] });
   expect(await picked()).toEqual([a!]);
   // The run starts at the row last clicked (c, just let go), and adds to what is picked.
   await row(d!).click({ modifiers: ["Shift"] });
@@ -95,7 +97,7 @@ test("Ctrl+click picks rows one at a time, Shift+click picks the run between, Es
   await row(a!).focus();
   await page.keyboard.press("Space");
   expect(await picked()).toEqual([a!]);
-  await page.keyboard.press("Control+a");
+  await page.keyboard.press("ControlOrMeta+a");
   expect((await picked()).length).toBe((await panel().locator("[data-layer-tile]").count()));
   await page.keyboard.press("Escape");
   await expect(bar()).toHaveCount(0);
@@ -108,7 +110,7 @@ test("Ctrl+click picks rows one at a time, Shift+click picks the run between, Es
 test("Close in the bar asks first; Cancel keeps them, Close ends exactly the picked tiles", async () => {
   const [a, b, c, d] = await order(frameA);
   await row(a!).click();
-  await row(c!).click({ modifiers: ["Control"] });
+  await row(c!).click({ modifiers: ["ControlOrMeta"] });
   await bar().locator("[data-layers-picked-close]").click();
   const ask = page.locator("[data-layers-close-picked-confirm]");
   await expect(ask).toContainText("Close 2 tiles?");
@@ -129,7 +131,7 @@ test("Delete on a picked row asks to close every picked row; on a row alone, jus
   await shellIn(frameA);
   const [a, b, c] = await order(frameA);
   await row(a!).click();
-  await row(b!).click({ modifiers: ["Control"] });
+  await row(b!).click({ modifiers: ["ControlOrMeta"] });
   await row(b!).press("Delete");
   const ask = page.locator("[data-layers-close-picked-confirm]");
   await expect(ask).toContainText("Close 2 tiles?");
@@ -145,7 +147,7 @@ test("Delete on a picked row asks to close every picked row; on a row alone, jus
 test("Pin and Mark as read in the bar act on every picked row", async () => {
   const [a, b] = await order(frameA);
   await row(a!).click();
-  await row(b!).click({ modifiers: ["Control"] });
+  await row(b!).click({ modifiers: ["ControlOrMeta"] });
   await bar().locator("[data-layers-picked-pin]").click();
   const pinned = panel().locator("[data-layers-pinned] [data-layer-tile]");
   await expect.poll(() => pinned.evaluateAll((els) => els.map((e) => e.getAttribute("data-layer-tile")!).sort())).toEqual([a!, b!].sort());
@@ -159,7 +161,7 @@ test("Pin and Mark as read in the bar act on every picked row", async () => {
 test("a picked row dragged onto another frame takes every picked row with it", async () => {
   const [a, , c] = await order(frameA);
   await row(a!).click();
-  await row(c!).click({ modifiers: ["Control"] });
+  await row(c!).click({ modifiers: ["ControlOrMeta"] });
   await page.evaluate(([id, target]) => {
     const dt = new DataTransfer();
     const from = document.querySelector(`[data-layer-tile="${id}"]`)!;
@@ -183,7 +185,7 @@ test("a picked row dragged between rows takes the other picked rows beside it, i
   const [x, y] = before;
   const last = before[before.length - 1]!;
   await row(x!).click();
-  await row(y!).click({ modifiers: ["Control"] });
+  await row(y!).click({ modifiers: ["ControlOrMeta"] });
   await page.evaluate(([id, target]) => {
     const dt = new DataTransfer();
     const from = document.querySelector(`[data-layer-tile="${id}"]`)!;

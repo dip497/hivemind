@@ -46,6 +46,8 @@ test.beforeAll(async () => {
     env: { ...process.env, HOME: path.join(dir, "home"), XDG_CONFIG_HOME: path.join(dir, "xdg"), SHELL: "/bin/sh" },
   });
   page = await app.firstWindow();
+  // On a person's own desktop, their mouse over the window is no part of the test.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setIgnoreMouseEvents(true));
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.waitForSelector(".react-flow", { timeout: 15_000 });
   frameA = await addFrame();
@@ -110,6 +112,31 @@ test("dropped between two rows of another frame, a tile moves into that frame at
   await expect.poll(() => order(frameA)).toEqual([c, b, d, a]);
   await expect(group(frameB).locator("[data-layer-tile]")).toHaveCount(0);
   await expect.poll(() => inside(d!, frameA)).toBe(true);
+});
+
+test("dragged past another frame's heading and dropped on a row there, no mark is left behind", async () => {
+  const [moving] = await order(frameA);
+  await shellIn(frameB);
+  const [there] = await order(frameB);
+  // Twice: a browser says a drag is over what it reached at the move after.
+  const to = async (l: ReturnType<typeof row>, y = 16) => {
+    const b = (await l.boundingBox())!;
+    await page.mouse.move(b.x + 40, b.y + y, { steps: 4 });
+    await page.mouse.move(b.x + 42, b.y + y);
+  };
+  await to(row(moving!));
+  await page.mouse.down();
+  await to(panel().locator(`[data-layers-frame="${frameB}"]`));
+  await expect(panel().locator("[data-layers-drop]")).toHaveCount(1);
+  // On a row it goes beside that row: the line says so, and the frame's outline goes.
+  await to(row(there!), TOP.y);
+  await expect(panel().locator("[data-layers-drop-line]")).toHaveCount(1);
+  await expect(panel().locator("[data-layers-drop]")).toHaveCount(0);
+  await page.mouse.up();
+  await expect.poll(() => order(frameB)).toEqual([moving, there]);
+  await expect(panel().locator("[data-layers-drop], [data-layers-drop-line]")).toHaveCount(0);
+  await row(moving!).dragTo(row((await order(frameA))[0]!), { targetPosition: TOP });
+  await expect.poll(async () => (await order(frameA))[0]).toBe(moving);
 });
 
 test("Alt+↑/↓ moves the focused row one place and keeps it focused; the row's menu does the same", async () => {

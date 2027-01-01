@@ -53,6 +53,7 @@ import { clampAnchor } from "./pin-anchor";
 import { pickEditorTile } from "./workspace/editor-target";
 import type { TileKind } from "./tile-kinds";
 import { moveNextTo, type Edge } from "./workspace/tile-order";
+import { tabPath } from "../../shared/file-path";
 import { tileKind, useTilesVersion, type EditorReveal, type HistoryRequest } from "./tiles";
 import { kindsThatOpenNow } from "./tool-availability";
 import {
@@ -977,11 +978,13 @@ export function Workspace({ cwd, repoPath, root = null, updateAvailable = false,
   }), [placeInFrame, frameOpen, onCreateWorktree, onAttachWorktree, bindWorkspace, arrangeFrame, updateFrameTitle, updateFrameColor, requestDeleteFrame, unbindBranch, unbindWorkspace, repoPath, repoOfFrame, gitPushMut.mutate, gitPullMut.mutate, sleepActions]);
   // A file in a frame's editor (a path a terminal printed, a pick in Files or Search, a view's), at
   // a line when asked; the frame's editor is started when it has none.
-  const openFileInFrame = useCallback((frameId: string | null, path: string, at?: { line?: number; col?: number }): string | null => {
+  const openFileInFrame = useCallback((frameId: string | null, file: string, at?: { line?: number; col?: number }): string | null => {
     const existing = pickEditorTile(tilesRef.current, frameOfRef.current, frameId);
-    const reveal = (id: string) => {
-      if (at?.line) setEditorReveals((m) => ({ ...m, [id]: { path, line: at.line!, col: at.col ?? 0, seq: ++revealSeq.current } }));
-    };
+    const owner = existing ? frameOfRef.current[existing] : frameId;
+    const repo = owner ? repoOfFrame(owner) : repoPathRef.current;
+    const path = repo ? tabPath(repo, file) : file;
+    // With no line too: a file that is a tab already still comes forward.
+    const reveal = (id: string) => setEditorReveals((m) => ({ ...m, [id]: { path, ...at, seq: ++revealSeq.current } }));
     if (existing) {
       openFileInTile(existing, path);
       reveal(existing);
@@ -994,7 +997,7 @@ export function Workspace({ cwd, repoPath, root = null, updateAvailable = false,
     const id = kind ? spawnTile(kind, frameId, { file: path }) ?? null : null;
     if (id) reveal(id);
     return id;
-  }, [openFileInTile, focusTile, spawnTile]);
+  }, [openFileInTile, focusTile, spawnTile, repoOfFrame]);
   const openFileFromTile = useCallback((sourceTileId: string, path: string, at?: { line: number; col?: number }) => {
     void openFileInFrame(frameOfRef.current[sourceTileId] ?? selectedFrameIdRef.current, path, at);
   }, [openFileInFrame]);

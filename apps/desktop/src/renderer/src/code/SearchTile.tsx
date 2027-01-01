@@ -38,7 +38,7 @@ export function SearchTile({ repoPath, onOpenAt, onClose, pinned, onTogglePin }:
       <div className="nodrag flex-1 min-h-0">
         <FindPanel repoPath={repoPath} onOpen={(p, line, col) => onOpenAt(p, line, col)} />
       </div>
-      <QuickOpen repoPath={repoPath} open={quickOpen} onOpenChange={setQuickOpen} onPick={(p) => onOpenAt(p)} />
+      <QuickOpen repoPath={repoPath} open={quickOpen} onOpenChange={setQuickOpen} onPick={(p, at) => onOpenAt(p, at?.line, at?.col)} />
     </div>
   );
 }

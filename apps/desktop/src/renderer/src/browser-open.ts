@@ -1,22 +1,14 @@
 import { withoutTrailingSlashes } from "@hivemind/core/remote-uri";
+import { isOutside } from "../../shared/file-path";
 
-export type BrowserOpenTarget =
-  | { kind: "browser"; url: string }
-  | { kind: "editor"; path: string }
-  | { kind: "app"; target: string };
-
+/** What neither the Code tile nor a Browser tile shows. */
 const BINARY_EXTS = new Set([
-  "png","jpg","jpeg","gif","bmp","ico","webp","svg","pdf",
+  "pdf",
   "mp4","mp3","wav","ogg","webm","avi","mkv",
   "zip","tar","gz","bz2","xz","rar","7z",
   "exe","dmg","app","so","dylib","dll","wasm",
   "bin","o","a","lib","pyc","class","jar",
 ]);
-
-export function isTextFilePath(p: string): boolean {
-  const ext = p.split(".").pop()?.toLowerCase() ?? "";
-  return ext.length > 0 && !BINARY_EXTS.has(ext);
-}
 
 export function isHtmlPath(path: string): boolean {
   return /\.(html|htm)$/i.test(stripLineSuffix(path));
@@ -36,49 +28,12 @@ export function htmlFileUrl(repoPath: string, relPath: string): string | null {
   return localPathToFileUrl(`${root}/${rel.replace(/^\.\/+/, "")}`);
 }
 
-export function openTargetForTerminalLink(cwd: string, raw: string): BrowserOpenTarget {
-  const web = webUrlForInternalBrowser(raw);
-  if (web) return { kind: "browser", url: web };
-
-  const cleaned = stripLineSuffix(raw.trim());
-
-  if (isHtmlPath(cleaned)) {
-    const url = htmlUrlFromTerminalPath(cwd, cleaned);
-    return url ? { kind: "browser", url } : { kind: "app", target: raw };
-  }
-
-  if (isTextFilePath(cleaned)) {
-    const path = resolveTerminalPath(cwd, cleaned);
-    if (path) return { kind: "editor", path };
-  }
-
-  return { kind: "app", target: raw };
-}
-
-export function resolveTerminalPath(cwd: string, target: string): string | null {
-  if (!cwd || /^[a-z][a-z0-9+.-]*:\/\//i.test(cwd)) return null;
-  if (target.startsWith("~/")) return null;
-  if (target.split(/[\\/]+/).includes("..")) return null;
-  if (target.startsWith("/")) return target;
-  return `${withoutTrailingSlashes(cwd)}/${target.replace(/^\.\/+/, "")}`;
-}
-
-function htmlUrlFromTerminalPath(cwd: string, target: string): string | null {
-  if (!cwd || /^[a-z][a-z0-9+.-]*:\/\//i.test(cwd)) return null;
-  let t = target;
-  if (t.startsWith("file://")) {
-    try {
-      t = decodeURIComponent(new URL(t).pathname);
-    } catch {
-      return null;
-    }
-  }
-  if (t.startsWith("~/")) return null;
-  if (t.split(/[\\/]+/).includes("..")) return null;
-  const abs = t.startsWith("/")
-    ? t
-    : `${withoutTrailingSlashes(cwd)}/${t.replace(/^\.\/+/, "")}`;
-  return localPathToFileUrl(abs);
+/** Where a file opens: a page of the project in its Browser tile, one only another app shows in that
+ *  app, anything else, and every file outside the project (`tab` is its full path), in the Code tile. */
+export function opensIn(tab: string): "browser" | "editor" | "app" {
+  if (isOutside(tab)) return "editor";
+  if (isHtmlPath(tab)) return "browser";
+  return BINARY_EXTS.has(tab.split(".").pop()?.toLowerCase() ?? "") ? "app" : "editor";
 }
 
 function stripLineSuffix(path: string): string {

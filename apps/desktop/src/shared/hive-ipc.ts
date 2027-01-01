@@ -6,7 +6,7 @@
  */
 import { WorkspaceClient } from "@hivemind/workspace-api/client";
 import type { Answer, EventMessage } from "@hivemind/workspace-api/protocol";
-import type { HiveApi } from "./ipc.js";
+import type { FilesHere, HiveApi } from "./ipc.js";
 import { hiveOverWorkspace } from "./hive-over-workspace.js";
 import { FRAME_EVENT, GONE_EVENT, SHOWN_EVENT, WATCHED_EVENT } from "./page-input.js";
 
@@ -30,6 +30,31 @@ export function workspaceOver(port: IpcPort): WorkspaceClient {
   });
 }
 
+/** A file followed by several tiles is asked of main once. */
+function filesHereOver(port: IpcPort): FilesHere {
+  const followers = new Map<string, Set<() => void>>();
+  let stop: (() => void) | null = null;
+  return {
+    find: (folder, paths) => port.invoke("files-here:find", folder, paths),
+    read: (path) => port.invoke("files-here:read", path),
+    write: (path, text) => port.invoke("files-here:write", path, text),
+    pick: (folder) => port.invoke("files-here:pick", folder),
+    follow: (path, changed) => {
+      stop ??= port.on("files-here:changed", (at: string) => { for (const f of followers.get(at) ?? []) f(); });
+      const mine = () => changed();
+      const all = followers.get(path) ?? new Set();
+      if (!all.size) { followers.set(path, all); port.send("files-here:follow", path); }
+      all.add(mine);
+      return () => {
+        if (!all.delete(mine) || all.size) return;
+        followers.delete(path);
+        port.send("files-here:unfollow", path);
+        if (!followers.size) { stop?.(); stop = null; }
+      };
+    },
+  };
+}
+
 export function hiveOverIpc(port: IpcPort, workspace: WorkspaceClient): Omit<HiveApi, "platform" | "getPathForFile" | "resourceUrl"> {
   const invoke = (channel: string) => (...args: unknown[]) => port.invoke(channel, ...args);
   const send = (channel: string) => (...args: unknown[]) => port.send(channel, ...args);
@@ -47,6 +72,7 @@ export function hiveOverIpc(port: IpcPort, workspace: WorkspaceClient): Omit<Hiv
     removeWorkspace: (repo) => port.invoke("removeWorkspace", repo),
     resolveIssueRoot: (id) => port.invoke("resolveIssueRoot", id),
 
+    filesHere: local("files-here:read", filesHereOver(port)),
     openPathInApp: local("openPathInApp", invoke("openPathInApp")),
 
     diagLog: (line) => port.invoke("diagLog", line),

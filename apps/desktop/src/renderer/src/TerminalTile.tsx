@@ -34,9 +34,12 @@ import { Input } from "./components/ui/input";
 import { Skeleton } from "./components/ui/skeleton";
 import { acquireBoot, bootPosition, cancelBoot, isRestored, subscribeBoot } from "./boot-queue";
 import { whenTerminalMayBuild } from "./terminal-mount-queue";
-import { isRemote } from "@hivemind/core/remote-uri";
 import { toPtyId } from "@hivemind/workspace-api/tile-id";
-import { webUrlForInternalBrowser } from "./browser-open";
+import { htmlFileUrl, opensIn, webUrlForInternalBrowser } from "./browser-open";
+import { filesHere } from "./file-access";
+import { readPath, tabPath } from "../../shared/file-path";
+import { isRemote } from "@hivemind/core/remote-uri";
+import type { FoundFile } from "../../shared/ipc";
 import { TILE_KEYBOARD } from "./workspace/workspace-view";
 import { useThemeField, useSurfacePolicy, getTheme, effectiveGlass, type ThemeState } from "./theme-store";
 import { terminalThemeFor } from "@hivemind/core/settings-schema";
@@ -170,7 +173,7 @@ interface Props {
   /** Open URL targets in the frame's browser tile instead of the OS browser. */
   onOpenInBrowser?: (url: string) => void;
   /** Open text file paths in the frame's editor tile instead of the OS app. */
-  onOpenInEditor?: (path: string) => void;
+  onOpenInEditor?: (path: string, at?: { line: number; col?: number }) => void;
   /** Clip-to-pile: open Canvas-level popover to add this tile to a pile. */
   onClose?: () => void;
   /** Tile selection — when false, xterm stdin is disabled + blurred so an
@@ -220,8 +223,6 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
   const keysWhenShownRef = useRef(false);
   const openInBrowserRef = useRef(onOpenInBrowser);
   openInBrowserRef.current = onOpenInBrowser;
-  /** An http(s) link opens where the workspace opens addresses; any other kind not at all. */
-  const openLink = (uri: string) => { const web = webUrlForInternalBrowser(uri); if (web) openInBrowserRef.current?.(web); };
   const openInEditorRef = useRef(onOpenInEditor);
   openInEditorRef.current = onOpenInEditor;
   const asleepRef = useRef(onAsleep);
@@ -230,6 +231,31 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
   // the tile's CURRENT cwd even after a frame rebind.
   const cwdRef = useRef(cwd);
   cwdRef.current = cwd;
+  const diskHere = () => filesHere(cwdRef.current, shownRepoRef.current);
+  /** Opens a path the terminal printed; `found` when the disk was asked for it already. */
+  const openPath = async (text: string, found?: FoundFile) => {
+    const folder = cwdRef.current;
+    const { path, line, col } = readPath(text);
+    const here = diskHere();
+    const file = found ?? (here ? (await here.find(folder, [path]))[0] : undefined);
+    if (here && !file) { toast.error("There is no such file", { description: path }); return; }
+    const tab = tabPath(folder, file?.path ?? path);
+    const to = opensIn(tab);
+    const page = to === "browser" ? htmlFileUrl(folder, tab) : null;
+    if (page && openInBrowserRef.current) { openInBrowserRef.current(page); return; }
+    if (file?.kind === "folder" || to === "app") {
+      const done = await window.hive.openPathInApp?.(folder, file?.path ?? path);
+      if (!done?.ok) toast.error(`Could not open ${path}`, { description: done?.error ?? "Only the app on the computer that has it can open it." });
+      return;
+    }
+    openInEditorRef.current?.(isRemote(folder) ? tab : file?.path ?? tab, line ? { line, ...(col ? { col: col - 1 } : {}) } : undefined);
+  };
+  /** A link a program made: an address opens where the workspace opens those, a file as a printed path does. */
+  const openLink = (uri: string) => {
+    const web = webUrlForInternalBrowser(uri);
+    if (web) openInBrowserRef.current?.(web);
+    else if (/^file:/i.test(uri)) void openPath(uri);
+  };
   // Per-tile font size (A−/A+ + Ctrl/Cmd +/−/0). fontSizeRef gives the mount
   // effect the initial size; fontCtlRef lets the xterm key handler (a closure)
   // call the current inc/dec/reset.
@@ -282,7 +308,9 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
   const askedRef = useRef<PtySize[]>([]);
   // In a workspace joined from elsewhere: whether the session is shown from its host now, and how
   // to show it again once the connection to the host is back (the host let go of it as it went).
-  const { shared } = useShown();
+  const { repo: shownRepo, shared } = useShown();
+  const shownRepoRef = useRef(shownRepo);
+  shownRepoRef.current = shownRepo;
   const attachedRef = useRef(false);
   const reattachRef = useRef<(() => void) | null>(null);
   // True once the tile is closing (endTileSession): then the unmount kills its session. App-close
@@ -412,6 +440,7 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
       letterSpacing: 0,
       // OSC 8 hyperlinks (claude emits these), on Ctrl/⌘+click.
       linkHandler: {
+        allowNonHttpProtocols: true,
         activate: (e, uri) => { if (followsLink(e)) openLink(uri); },
         ...linkHint(() => term.element),
       },
@@ -423,13 +452,12 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
     });
     // http(s) URLs in terminal output (claude, build logs, etc.), on Ctrl/⌘+click.
     term.loadAddon(new WebLinksAddon((e, uri) => { if (followsLink(e)) openLink(uri); }, linkHint(() => term.element)));
-    // File PATHS too (open in the OS default app): WebLinksAddon only handles http(s) URLs.
+    // File paths too: WebLinksAddon only handles http(s) URLs.
     // Disposed with the terminal on unmount.
     registerFileLinks(
       term,
-      () => cwdRef.current,
-      (url) => openInBrowserRef.current?.(url),
-      (path) => openInEditorRef.current?.(path),
+      () => { const here = diskHere(); return here && ((paths) => here.find(cwdRef.current, paths)); },
+      (text, found) => void openPath(text, found),
     );
     const fit = new FitAddon();
     term.loadAddon(fit);

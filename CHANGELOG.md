@@ -9,6 +9,10 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Added: the Code tile opens any file on your computer, not only the project's: **Open file** (⌘O / Ctrl+O), a path typed in **Go to file** (`~/notes.md`, `/etc/hosts`), or ⌘/Ctrl+click on a path in a terminal. It edits, saves and follows the file like any other tab, and shows pictures. Only the app on that computer can; the browser and phone pages and people you share with stay inside the project.
+- Fixed: ⌘/Ctrl+click in a terminal opens names without a folder (`README.md`), paths with spaces or brackets, `Update(src/a.ts)`, `file://` links and paths wrapped over two rows, goes to the line, and brings a file already open forward. A path that appeared on the row under a still pointer, as in Claude Code, was no link. What cannot be opened says why.
+- Fixed: saving in the Code tile while a file was still opening, or after one failed to open, could write the previous tab's text into it. A file that is not text is no longer opened as text, and a save that fails keeps your text on screen.
+- Fixed: in the Layers panel, the outline around a frame stayed after a row was dropped between that frame's rows. A pinned row, or one an agent started, dropped on another frame's row now goes into that frame, and a frame no longer lights up for a tile already in it.
 - Added: pick several rows in the Layers panel with ⌘/Ctrl-click or Shift-click, then pin, mark read, put to sleep, resume or close them together from the bar at the panel's foot. Delete closes the picked rows after asking; dragging one picked row onto a frame moves them all. **Collapse all** and **Expand all** are in the **View** menu.
 
 ## [2026.12.5] — 2026-12-30
