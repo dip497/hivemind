@@ -546,6 +546,15 @@ export interface QuitSettings {
    *  session saved to come back when it next starts. `ask`: the app asks each time. */
   whenRunning: QuitChoice;
 }
+/** Where what you click in a terminal opens: a tile of the app, or the system's default app. */
+export const OPEN_CHOICES = ["hivemind", "default-app"] as const;
+export type OpenChoice = (typeof OPEN_CHOICES)[number];
+export interface OpenSettings {
+  /** Web addresses: a Browser tile, or the system's browser. */
+  links: OpenChoice;
+  /** Files a tile shows: that tile, or the app the system opens them with. */
+  files: OpenChoice;
+}
 /** The format of settings.json this build reads and writes (`v`). A file from a newer build says
  *  more: it is read for what this build knows, and a write here never lowers it. */
 export const SETTINGS_VERSION = 1;
@@ -574,6 +583,7 @@ export interface Settings {
   browserApp: BrowserAppSettings;
   agentBrowser: AgentBrowserSettings;
   quit: QuitSettings;
+  open: OpenSettings;
   code: CodeSettings;
   /** Toasts, OS pop-ups and sounds (`notification-settings.ts`). Before 2026-10 the app kept them
    *  in a settings.json of its data folder; migration 0006 moved them here. */
@@ -595,6 +605,7 @@ export const DEFAULT_SETTINGS: Settings = {
   browserApp: { enabled: false, port: 4483, names: [] },
   agentBrowser: { useTiles: true, markPageText: true, tiles: {} },
   quit: { whenRunning: "ask" },
+  open: { links: "hivemind", files: "hivemind" },
   code: { commitGraph: true },
   notifications: DEFAULT_NOTIFICATION_SETTINGS,
 };
@@ -953,11 +964,17 @@ export function mergeSettings(raw: unknown, base: Settings = DEFAULT_SETTINGS): 
       tiles: agentAccessOf((isObj(p.agentBrowser) ? p.agentBrowser : {}).tiles, base.agentBrowser.tiles),
     },
     quit: { whenRunning: quitChoiceOf((isObj(p.quit) ? p.quit : {}).whenRunning, base.quit.whenRunning) },
+    open: {
+      links: openChoiceOf((isObj(p.open) ? p.open : {}).links, base.open.links),
+      files: openChoiceOf((isObj(p.open) ? p.open : {}).files, base.open.files),
+    },
     notifications: normalizeNotificationSettings(p.notifications, base.notifications),
   };
 }
 
 const quitChoiceOf = (v: unknown, def: QuitChoice): QuitChoice => (QUIT_CHOICES.includes(v as QuitChoice) ? (v as QuitChoice) : def);
+
+const openChoiceOf = (v: unknown, def: OpenChoice): OpenChoice => (OPEN_CHOICES.includes(v as OpenChoice) ? (v as OpenChoice) : def);
 
 const HOST_NAME_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/;
 

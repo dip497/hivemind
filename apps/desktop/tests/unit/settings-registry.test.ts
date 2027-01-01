@@ -86,7 +86,7 @@ test("page ids resolve: fixed, per plugin, and the links of the pages Plugins re
 test("the sidebar is four groups, in this order, each page named for what the person does there", () => {
   const shown = SETTINGS_NAV.map(({ group, pages }) => [group, pages.map((p) => (p.hint ? [p.label, p.hint] : p.label))]);
   assert.deepEqual(shown, [
-    ["General", ["Profile", "Appearance", "Notifications", "Shortcuts"]],
+    ["General", ["Profile", "Appearance", "Notifications", "Shortcuts", "Links and files"]],
     ["Connect", [
       ["Connect", "Your phone, other computers, other people"],
       ["API access", "Scripts and tools that drive agents"],

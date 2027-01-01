@@ -36,7 +36,8 @@ import { acquireBoot, bootPosition, cancelBoot, isRestored, subscribeBoot } from
 import { whenTerminalMayBuild } from "./terminal-mount-queue";
 import { toPtyId } from "@hivemind/workspace-api/tile-id";
 import { htmlFileUrl, opensIn, webUrlForInternalBrowser } from "./browser-open";
-import { filesHere } from "./file-access";
+import { filesHere, openInApp } from "./file-access";
+import { getSettings } from "./settings-store";
 import { readPath, tabPath } from "../../shared/file-path";
 import { isRemote } from "@hivemind/core/remote-uri";
 import type { FoundFile } from "../../shared/ipc";
@@ -240,12 +241,13 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
     const file = found ?? (here ? (await here.find(folder, [path]))[0] : undefined);
     if (here && !file) { toast.error("There is no such file", { description: path }); return; }
     const tab = tabPath(folder, file?.path ?? path);
-    const to = opensIn(tab);
+    // Only this computer's files can go to its apps.
+    const to = opensIn(tab, here ? getSettings().open.files : "hivemind");
     const page = to === "browser" ? htmlFileUrl(folder, tab) : null;
     if (page && openInBrowserRef.current) { openInBrowserRef.current(page); return; }
     if (file?.kind === "folder" || to === "app") {
-      const done = await window.hive.openPathInApp?.(folder, file?.path ?? path);
-      if (!done?.ok) toast.error(`Could not open ${path}`, { description: done?.error ?? "Only the app on the computer that has it can open it." });
+      if (here && file) void openInApp(here, file.path);
+      else toast.error(`Could not open ${path}`, { description: "Only the app on the computer that has it can open it." });
       return;
     }
     openInEditorRef.current?.(isRemote(folder) ? tab : file?.path ?? tab, line ? { line, ...(col ? { col: col - 1 } : {}) } : undefined);
@@ -253,7 +255,9 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
   /** A link a program made: an address opens where the workspace opens those, a file as a printed path does. */
   const openLink = (uri: string) => {
     const web = webUrlForInternalBrowser(uri);
-    if (web) openInBrowserRef.current?.(web);
+    // Main hands a new window's address to the system's browser.
+    if (web && getSettings().open.links === "default-app") window.open(web, "_blank", "noopener,noreferrer");
+    else if (web) openInBrowserRef.current?.(web);
     else if (/^file:/i.test(uri)) void openPath(uri);
   };
   // Per-tile font size (A−/A+ + Ctrl/Cmd +/−/0). fontSizeRef gives the mount

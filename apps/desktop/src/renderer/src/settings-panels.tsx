@@ -2,6 +2,7 @@ import { ProfilePrefs } from "./settings-profile";
 import { ConnectPrefs } from "./settings-connect";
 import { ServersPrefs } from "./settings-network";
 import { BrowserPrefs } from "./settings-browser";
+import { OpeningPrefs } from "./settings-opening";
 import { ApiAccessPrefs } from "./settings-programs";
 import { PluginPage } from "./plugins/PluginPage";
 import { PluginsHome } from "./plugins/PluginsHome";
@@ -166,7 +167,7 @@ function ShortcutPrefs() {
 }
 
 /** Must match the registry's `chunk: "lazy"` pages (unit tested); plugin pages (`agent:…`) are always lazy. */
-export const LAZY_SETTINGS_PAGES = ["profile", "appearance", "shortcuts", "connect", "api", "plugins", "browser", "servers"] as const;
+export const LAZY_SETTINGS_PAGES = ["profile", "appearance", "shortcuts", "opening", "connect", "api", "plugins", "browser", "servers"] as const;
 
 /** The lazy half of the Settings dialog — one chunk, loaded when it opens
  *  (App.tsx keeps only the cheap pages, so the entry bundle does not grow). */
@@ -182,6 +183,7 @@ function renderPage(page: string) {
   if (page === "servers") return <ServersPrefs />;
   if (page === "appearance") return <AppearancePrefs />;
   if (page === "shortcuts") return <ShortcutPrefs />;
+  if (page === "opening") return <OpeningPrefs />;
   if (page === "plugins") return <PluginsHome />;
   // Every kind's page is one component: pp?.kind === "agent" | "view" | "widget" | "tool".
   const pp = pluginPage(page);

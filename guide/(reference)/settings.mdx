@@ -27,6 +27,7 @@ Open Settings from the gear at the right end of the toolbar, or at the foot of t
 | | **Appearance** | theme, wallpaper and effects ([Change how Hivemind looks](/appearance)) |
 | | **Notifications** | alerts and sounds ([Know who is waiting](/know-who-is-waiting)) |
 | | **Shortcuts** | keyboard shortcuts ([Keyboard shortcuts](/keyboard-shortcuts)) |
+| | **Links and files** | where a link or file you click in a terminal opens ([Choose where links and files open](/review#choose-where-links-and-files-open)) |
 | Connect | **Connect** | your phone, other computers, other people ([Connect your devices](/connect)) |
 | | **API access** | tokens for scripts and tools that drive agents ([Make an API token](/api-tokens)) |
 | Plugins | **Plugins** | agents, views, widgets and tools: yours and the ones on HiveHub ([Plugins](/plugins)) |
@@ -167,7 +168,7 @@ its kind. Only the person changes them: an agent is refused.
 | `notifications.dnd.enabled` | `false` | Do Not Disturb: mutes finished and failed (toasts, popups, sounds, the spoken line), never needs you |
 | `notifications.dnd.start`, `.end` | `22:00`, `07:00` | its times, as `HH:MM` in your local time |
 
-## profile, network, browserApp, quit
+## profile, network, browserApp, quit, open
 
 | Path | Default | Means |
 |---|---|---|
@@ -178,5 +179,7 @@ its kind. Only the person changes them: an agent is refused.
 | `browserApp.port` | `4483` | 1024 to 65535 |
 | `browserApp.names` | none | other host names a browser may use, such as your Tailscale name |
 | `quit.whenRunning` | `ask` | what quitting does while terminals or agents run here: `ask`, `keep-running` or `stop-everything` |
+| `open.links` | `hivemind` | where a web address clicked in a terminal opens: `hivemind` (a Browser tile) or `default-app` (your default browser) |
+| `open.files` | `hivemind` | where a file clicked in a terminal opens: `hivemind` or `default-app`. Documents such as Excel and PDF open in their own app either way, and scripts never do |
 
 <LastValidated />
