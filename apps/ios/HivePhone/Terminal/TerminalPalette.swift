@@ -1,11 +1,27 @@
-import CoreGraphics
+import UIKit
 
 /// A run's colours on this screen's theme (design §5.3): the default foreground and background, 16
 /// standard colours chosen for light and for dark, then xterm's 6×6×6 cube and its 24 greys.
-struct TerminalPalette {
+struct TerminalPalette: Equatable {
     let foreground: CGColor
     let background: CGColor
     private let standard: [CGColor]
+
+    /// The computer's terminal's colours; nil when one is not a colour.
+    init?(_ look: TerminalLook) {
+        let ansi = look.ansi.compactMap(ComputerColours.value)
+        guard let ink = ComputerColours.value(look.foreground), let paper = ComputerColours.value(look.background),
+              ansi.count == 16
+        else { return nil }
+        foreground = Self.rgb(ink)
+        background = Self.rgb(paper)
+        standard = ansi.map { Self.rgb($0) }
+    }
+
+    /// The colours of the window `traits` are of: the computer's, else the phone's own.
+    init(_ traits: UITraitCollection) {
+        self = traits[ComputerColoursTrait.self]?.terminal ?? TerminalPalette(dark: traits.userInterfaceStyle == .dark)
+    }
 
     init(dark: Bool) {
         let ansi: [UInt32]

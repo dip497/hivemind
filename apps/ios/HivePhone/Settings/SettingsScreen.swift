@@ -55,7 +55,7 @@ struct SettingsScreen: View {
                     }
                     Button("Pair another device", action: pairAnother)
                         .buttonStyle(.outlinedPill)
-                        .listRowBackground(Look.background)
+                        .pageRow()
                         .listRowSeparator(.hidden)
                 } header: {
                     GroupLabel("Devices")

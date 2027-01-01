@@ -207,6 +207,12 @@ pub struct HomeTile {
     pub runs: Option<String>,
     /// Done since the person last opened it here.
     pub unread: bool,
+    /// How many shells or tasks its agent left running when its turn ended.
+    #[uniffi(default)]
+    pub background: Option<u64>,
+    /// Its agent is asleep: its session was let go of until someone opens it.
+    #[uniffi(default)]
+    pub asleep: bool,
 }
 
 /// Home on `device`, called `computer`, as `held` shows it: what holds `query`, on `machine` when
@@ -343,6 +349,8 @@ impl HomeEntry {
                         interrupt: tile.interrupt,
                         runs: tile.agent.clone(),
                         unread,
+                        background: tile.background,
+                        asleep: tile.asleep,
                         name: tile.name,
                         kind: tile.kind,
                     },
@@ -370,7 +378,7 @@ mod tests {
         });
         let shell = json!({
             "of": "tile", "workspace": "w1", "id": "t2", "frameId": null, "kind": "terminal",
-            "name": "shell", "terminal": true,
+            "name": "shell", "terminal": true, "asleep": true, "background": 2,
         });
         let changed = held.apply(&json!({
             "t": "home",
@@ -427,5 +435,7 @@ mod tests {
             (shell.agent, shell.state, shell.line.as_deref()),
             (false, None, Some("$ make"))
         );
+        assert_eq!((agent.asleep, agent.background), (false, None));
+        assert_eq!((shell.asleep, shell.background), (true, Some(2)));
     }
 }

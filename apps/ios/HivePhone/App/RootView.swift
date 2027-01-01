@@ -22,6 +22,8 @@ struct RootView: View {
             }
         }
         .tint(Look.text)
+        .environment(model.look)
+        .background(WindowLook(colours: model.look.colours))
         .onOpenURL { url in model.pendingLink = url.absoluteString }
         .onChange(of: phase, initial: true) { _, phase in
             switch phase {

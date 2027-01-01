@@ -28,6 +28,8 @@ pub mod pairing;
 pub mod person;
 #[cfg(not(target_family = "wasm"))]
 pub mod push;
+#[cfg(not(target_family = "wasm"))]
+pub mod receiving;
 pub mod screen;
 pub mod sent_files;
 pub mod squeeze;

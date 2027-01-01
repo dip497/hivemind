@@ -107,7 +107,18 @@ struct QuestionPicks: Equatable {
 
     /// Each question has an answer.
     var answered: Bool {
-        questions.indices.allSatisfy { !typed($0).isEmpty || !chosen[$0].isEmpty }
+        questions.indices.allSatisfy(isAnswered)
+    }
+
+    func isAnswered(_ question: Int) -> Bool {
+        !typed(question).isEmpty || !chosen[question].isEmpty
+    }
+
+    /// The answer to a question, in words.
+    func said(_ question: Int) -> String {
+        let line = typed(question)
+        guard line.isEmpty else { return line }
+        return chosen[question].sorted().map { questions[question].options[$0].label }.joined(separator: ", ")
     }
 
     /// The answers, each in its question's place.

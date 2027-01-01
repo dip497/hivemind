@@ -22,7 +22,8 @@ struct ViewScreen: View {
     /// The look the view is given: the app's own, now.
     private var theme: ViewTheme {
         ViewLook.theme(
-            dark: scheme == .dark, increasedContrast: contrast == .increased, accent: model.overview.person?.color)
+            dark: scheme == .dark, increasedContrast: contrast == .increased, accent: model.overview.person?.color,
+            computer: model.look.colours)
     }
 
     var body: some View {

@@ -1,7 +1,8 @@
 # The phone looks like the computer (2026-11-01)
 
 Status: building. The phone page (`crates/hive-web`) takes the computer's theme, background and
-live wallpaper. The Android and iOS apps are not part of this round.
+live wallpaper. The iOS app does since 2027-01-01 (`ShownLook`, `WallpaperGround`, `LiveWallpaper`);
+the Android app does not yet.
 
 ## Data
 

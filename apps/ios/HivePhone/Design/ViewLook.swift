@@ -8,11 +8,15 @@ import UIKit
 /// terminal's background (`TerminalPalette`). Each by the tokens the desktop gives views, as
 /// `#rrggbb`: the computer refuses any other colour.
 enum ViewLook {
-    /// The look for dark or light, with the contrast increased or not, and the person's colour.
-    static func theme(dark: Bool, increasedContrast: Bool, accent: String?) -> ViewTheme {
+    /// The look for dark or light, with the contrast increased or not, in the computer's colours when
+    /// it says them, and the person's colour.
+    static func theme(
+        dark: Bool, increasedContrast: Bool, accent: String?, computer: ComputerColours? = nil
+    ) -> ViewTheme {
         let traits = UITraitCollection { traits in
             traits.userInterfaceStyle = dark ? .dark : .light
             traits.accessibilityContrast = increasedContrast ? .high : .normal
+            traits[ComputerColoursTrait.self] = computer
         }
         let ground = Tones.background.resolvedColor(with: traits)
         func token(_ color: UIColor) -> String {
@@ -51,7 +55,7 @@ enum ViewLook {
             radius: 18,
             fonts: ViewFonts(ui: "-apple-system, system-ui, sans-serif", mono: "ui-monospace, Menlo, monospace"),
             surface: colors["bg2"],
-            terminalBackground: token(UIColor(cgColor: TerminalPalette(dark: dark).background)),
+            terminalBackground: token(UIColor(cgColor: TerminalPalette(traits).background)),
             glass: false,
             status: status)
     }

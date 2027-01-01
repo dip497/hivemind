@@ -899,9 +899,25 @@ public func FfiConverterTypeConnecting_lower(_ value: Connecting) -> UInt64 {
 public protocol ConversationProtocol: AnyObject, Sendable {
     
     /**
+     * The page of what was said just before `from`.
+     */
+    func earlier(from: EarlierFrom) async throws  -> EarlierPage
+    
+    /**
+     * Where what was said before the first entry told of the session now ends; none when nothing
+     * was. To read at each telling anew.
+     */
+    func earlierFrom()  -> EarlierFrom?
+    
+    /**
      * It is told no more.
      */
     func stop() 
+    
+    /**
+     * The tool use `id`, whole.
+     */
+    func unfold(id: String) async throws  -> UnfoldedTool
     
 }
 /**
@@ -961,6 +977,38 @@ open class Conversation: ConversationProtocol, @unchecked Sendable {
 
     
     /**
+     * The page of what was said just before `from`.
+     */
+open func earlier(from: EarlierFrom)async throws  -> EarlierPage  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_hive_phone_ffi_fn_method_conversation_earlier(
+                        self.uniffiCloneHandle(),FfiConverterTypeEarlierFrom_lower(from)
+                )
+            },
+            pollFunc: ffi_hive_phone_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_hive_phone_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_hive_phone_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeEarlierPage_lift,
+            errorHandler: FfiConverterTypePhoneError_lift
+        )
+}
+    
+    /**
+     * Where what was said before the first entry told of the session now ends; none when nothing
+     * was. To read at each telling anew.
+     */
+open func earlierFrom() -> EarlierFrom?  {
+    return try!  FfiConverterOptionTypeEarlierFrom.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_hive_phone_ffi_fn_method_conversation_earlier_from(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
      * It is told no more.
      */
 open func stop()  {try! rustCall() {
@@ -969,6 +1017,25 @@ open func stop()  {try! rustCall() {
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
+}
+    
+    /**
+     * The tool use `id`, whole.
+     */
+open func unfold(id: String)async throws  -> UnfoldedTool  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_hive_phone_ffi_fn_method_conversation_unfold(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(id)
+                )
+            },
+            pollFunc: ffi_hive_phone_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_hive_phone_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_hive_phone_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeUnfoldedTool_lift,
+            errorHandler: FfiConverterTypePhoneError_lift
+        )
 }
     
 
@@ -1274,6 +1341,210 @@ public func FfiConverterTypeConversationListener_lift(_ handle: UInt64) throws -
 #endif
 public func FfiConverterTypeConversationListener_lower(_ value: ConversationListener) -> UInt64 {
     return FfiConverterTypeConversationListener.lower(value)
+}
+
+
+
+
+
+
+/**
+ * Told how much of a file has come, from a thread of the core's.
+ */
+public protocol FileProgress: AnyObject, Sendable {
+    
+    func came(bytes: UInt64) 
+    
+}
+/**
+ * Told how much of a file has come, from a thread of the core's.
+ */
+open class FileProgressImpl: FileProgress, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_hive_phone_ffi_fn_clone_fileprogress(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_hive_phone_ffi_fn_free_fileprogress(handle, $0) }
+    }
+
+    
+
+    
+open func came(bytes: UInt64)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_hive_phone_ffi_fn_method_fileprogress_came(
+            self.uniffiCloneHandle(),
+        FfiConverterUInt64.lower(bytes),uniffiCallStatus
+    )
+}
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceFileProgress {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceFileProgress = UniffiVTableCallbackInterfaceFileProgress(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeFileProgress.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface FileProgress: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeFileProgress.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface FileProgress: handle missing in uniffiClone")
+            }
+        },
+        came: { (
+            uniffiHandle: UInt64,
+            bytes: UInt64,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeFileProgress.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.came(
+                     bytes: try FfiConverterUInt64.lift(bytes)
+                )
+            }
+
+            
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceFileProgress> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceFileProgress>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitFileProgress() {
+    uniffi_hive_phone_ffi_fn_init_callback_vtable_fileprogress(UniffiCallbackInterfaceFileProgress.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeFileProgress: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<FileProgress>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = FileProgress
+
+    public static func lift(_ handle: UInt64) throws -> FileProgress {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return FileProgressImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: FileProgress) -> UInt64 {
+         if let rustImpl = value as? FileProgressImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> FileProgress {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: FileProgress, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFileProgress_lift(_ handle: UInt64) throws -> FileProgress {
+    return try FfiConverterTypeFileProgress.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeFileProgress_lower(_ value: FileProgress) -> UInt64 {
+    return FfiConverterTypeFileProgress.lower(value)
 }
 
 
@@ -1622,6 +1893,11 @@ public protocol PhoneProtocol: AnyObject, Sendable {
     func closeAgent(agent: AgentRef) async throws  -> Bool
     
     /**
+     * The slash commands `agent` takes, by name.
+     */
+    func commands(agent: AgentRef) async throws  -> [SlashCommand]
+    
+    /**
      * What `agent` changed in the folder it runs in.
      */
     func diff(agent: AgentRef) async throws  -> Diff
@@ -1631,6 +1907,12 @@ public protocol PhoneProtocol: AnyObject, Sendable {
      * neither working nor waiting on the person.
      */
     func interrupt(agent: AgentRef) async throws  -> Bool
+    
+    /**
+     * Send `agent` a message with `photos` (at most four), typed in as its next prompt, or into its
+     * turn when it reads one there; none when no agent runs there.
+     */
+    func sendMessage(agent: AgentRef, text: String, photos: [Photo]) async throws  -> TakenMessage?
     
     /**
      * Start an agent in `workspace`, which `device` holds, as `start` says: the agent, on its
@@ -1648,6 +1930,22 @@ public protocol PhoneProtocol: AnyObject, Sendable {
      * device sends, then each piece as it is said, and why it ended if it does.
      */
     func conversation(agent: AgentRef, listener: ConversationListener)  -> Conversation
+    
+    /**
+     * How the first of the person's computers that says so looks; none while none has said. To
+     * read again when the overview changes.
+     */
+    func look()  -> ComputerLook?
+    
+    /**
+     * The file at `path` of the live wallpaper `device` draws now, served as a view's is.
+     */
+    func wallpaperFile(device: String, workspace: String, path: String) async throws  -> ViewFile
+    
+    /**
+     * The photo or video `device` has for its wallpaper, while it is still `revision`.
+     */
+    func wallpaperMedia(device: String, workspace: String, revision: String) async throws  -> Data
     
     /**
      * Answer what `agent` waits on the person for, the wait that began at `since`: whether it
@@ -1753,6 +2051,11 @@ public protocol PhoneProtocol: AnyObject, Sendable {
      * none ("") when none said by then.
      */
     func readNotice(body: Data) async throws  -> Notice?
+    
+    /**
+     * Follow the files `agent` sent.
+     */
+    func sentFiles(agent: AgentRef, listener: SentFilesListener)  -> SentFiles
     
     /**
      * Show the view `view` on `workspace`, on `device`, on `screen`: what its page posts goes in
@@ -1864,6 +2167,25 @@ open func closeAgent(agent: AgentRef)async throws  -> Bool  {
 }
     
     /**
+     * The slash commands `agent` takes, by name.
+     */
+open func commands(agent: AgentRef)async throws  -> [SlashCommand]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_hive_phone_ffi_fn_method_phone_commands(
+                        self.uniffiCloneHandle(),FfiConverterTypeAgentRef_lower(agent)
+                )
+            },
+            pollFunc: ffi_hive_phone_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_hive_phone_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_hive_phone_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeSlashCommand.lift,
+            errorHandler: FfiConverterTypePhoneError_lift
+        )
+}
+    
+    /**
      * What `agent` changed in the folder it runs in.
      */
 open func diff(agent: AgentRef)async throws  -> Diff  {
@@ -1898,6 +2220,26 @@ open func interrupt(agent: AgentRef)async throws  -> Bool  {
             completeFunc: ffi_hive_phone_ffi_rust_future_complete_i8,
             freeFunc: ffi_hive_phone_ffi_rust_future_free_i8,
             liftFunc: FfiConverterBool.lift,
+            errorHandler: FfiConverterTypePhoneError_lift
+        )
+}
+    
+    /**
+     * Send `agent` a message with `photos` (at most four), typed in as its next prompt, or into its
+     * turn when it reads one there; none when no agent runs there.
+     */
+open func sendMessage(agent: AgentRef, text: String, photos: [Photo])async throws  -> TakenMessage?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_hive_phone_ffi_fn_method_phone_send_message(
+                        self.uniffiCloneHandle(),FfiConverterTypeAgentRef_lower(agent),FfiConverterString.lower(text),FfiConverterSequenceTypePhoto.lower(photos)
+                )
+            },
+            pollFunc: ffi_hive_phone_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_hive_phone_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_hive_phone_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeTakenMessage.lift,
             errorHandler: FfiConverterTypePhoneError_lift
         )
 }
@@ -1954,6 +2296,57 @@ open func conversation(agent: AgentRef, listener: ConversationListener) -> Conve
         FfiConverterTypeConversationListener_lower(listener),uniffiCallStatus
     )
 })
+}
+    
+    /**
+     * How the first of the person's computers that says so looks; none while none has said. To
+     * read again when the overview changes.
+     */
+open func look() -> ComputerLook?  {
+    return try!  FfiConverterOptionTypeComputerLook.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_hive_phone_ffi_fn_method_phone_look(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The file at `path` of the live wallpaper `device` draws now, served as a view's is.
+     */
+open func wallpaperFile(device: String, workspace: String, path: String)async throws  -> ViewFile  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_hive_phone_ffi_fn_method_phone_wallpaper_file(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(device),FfiConverterString.lower(workspace),FfiConverterString.lower(path)
+                )
+            },
+            pollFunc: ffi_hive_phone_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_hive_phone_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_hive_phone_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeViewFile_lift,
+            errorHandler: FfiConverterTypePhoneError_lift
+        )
+}
+    
+    /**
+     * The photo or video `device` has for its wallpaper, while it is still `revision`.
+     */
+open func wallpaperMedia(device: String, workspace: String, revision: String)async throws  -> Data  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_hive_phone_ffi_fn_method_phone_wallpaper_media(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(device),FfiConverterString.lower(workspace),FfiConverterString.lower(revision)
+                )
+            },
+            pollFunc: ffi_hive_phone_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_hive_phone_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_hive_phone_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterData.lift,
+            errorHandler: FfiConverterTypePhoneError_lift
+        )
 }
     
     /**
@@ -2238,6 +2631,20 @@ open func readNotice(body: Data)async throws  -> Notice?  {
             liftFunc: FfiConverterOptionTypeNotice.lift,
             errorHandler: FfiConverterTypePhoneError_lift
         )
+}
+    
+    /**
+     * Follow the files `agent` sent.
+     */
+open func sentFiles(agent: AgentRef, listener: SentFilesListener) -> SentFiles  {
+    return try!  FfiConverterTypeSentFiles_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_hive_phone_ffi_fn_method_phone_sent_files(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeAgentRef_lower(agent),
+        FfiConverterTypeSentFilesListener_lower(listener),uniffiCallStatus
+    )
+})
 }
     
     /**
@@ -2638,6 +3045,368 @@ public func FfiConverterTypeScreenListener_lift(_ handle: UInt64) throws -> Scre
 #endif
 public func FfiConverterTypeScreenListener_lower(_ value: ScreenListener) -> UInt64 {
     return FfiConverterTypeScreenListener.lower(value)
+}
+
+
+
+
+
+
+/**
+ * The files an agent sent, followed until stopped.
+ */
+public protocol SentFilesProtocol: AnyObject, Sendable {
+    
+    /**
+     * Fetch `file` whole. Refused when the computer keeps it no more.
+     */
+    func fetch(file: SentFile, progress: FileProgress) async throws  -> Data
+    
+    /**
+     * They are told no more, and what is being fetched stops.
+     */
+    func stop() 
+    
+}
+/**
+ * The files an agent sent, followed until stopped.
+ */
+open class SentFiles: SentFilesProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_hive_phone_ffi_fn_clone_sentfiles(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_hive_phone_ffi_fn_free_sentfiles(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Fetch `file` whole. Refused when the computer keeps it no more.
+     */
+open func fetch(file: SentFile, progress: FileProgress)async throws  -> Data  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_hive_phone_ffi_fn_method_sentfiles_fetch(
+                        self.uniffiCloneHandle(),FfiConverterTypeSentFile_lower(file),FfiConverterTypeFileProgress_lower(progress)
+                )
+            },
+            pollFunc: ffi_hive_phone_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_hive_phone_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_hive_phone_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterData.lift,
+            errorHandler: FfiConverterTypePhoneError_lift
+        )
+}
+    
+    /**
+     * They are told no more, and what is being fetched stops.
+     */
+open func stop()  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_hive_phone_ffi_fn_method_sentfiles_stop(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSentFiles: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = SentFiles
+
+    public static func lift(_ handle: UInt64) throws -> SentFiles {
+        return SentFiles(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: SentFiles) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SentFiles {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: SentFiles, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSentFiles_lift(_ handle: UInt64) throws -> SentFiles {
+    return try FfiConverterTypeSentFiles.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSentFiles_lower(_ value: SentFiles) -> UInt64 {
+    return FfiConverterTypeSentFiles.lower(value)
+}
+
+
+
+
+
+
+/**
+ * Told the files an agent sent, from a thread of the core's.
+ */
+public protocol SentFilesListener: AnyObject, Sendable {
+    
+    /**
+     * The whole list, first as it stands and then each time it changes.
+     */
+    func listed(files: [SentFile]) 
+    
+}
+/**
+ * Told the files an agent sent, from a thread of the core's.
+ */
+open class SentFilesListenerImpl: SentFilesListener, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_hive_phone_ffi_fn_clone_sentfileslistener(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_hive_phone_ffi_fn_free_sentfileslistener(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * The whole list, first as it stands and then each time it changes.
+     */
+open func listed(files: [SentFile])  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_hive_phone_ffi_fn_method_sentfileslistener_listed(
+            self.uniffiCloneHandle(),
+        FfiConverterSequenceTypeSentFile.lower(files),uniffiCallStatus
+    )
+}
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceSentFilesListener {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceSentFilesListener = UniffiVTableCallbackInterfaceSentFilesListener(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeSentFilesListener.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface SentFilesListener: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeSentFilesListener.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface SentFilesListener: handle missing in uniffiClone")
+            }
+        },
+        listed: { (
+            uniffiHandle: UInt64,
+            files: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeSentFilesListener.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.listed(
+                     files: try FfiConverterSequenceTypeSentFile.lift(files)
+                )
+            }
+
+            
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceSentFilesListener> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceSentFilesListener>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitSentFilesListener() {
+    uniffi_hive_phone_ffi_fn_init_callback_vtable_sentfileslistener(UniffiCallbackInterfaceSentFilesListener.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSentFilesListener: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<SentFilesListener>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = SentFilesListener
+
+    public static func lift(_ handle: UInt64) throws -> SentFilesListener {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return SentFilesListenerImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: SentFilesListener) -> UInt64 {
+         if let rustImpl = value as? SentFilesListenerImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SentFilesListener {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: SentFilesListener, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSentFilesListener_lift(_ handle: UInt64) throws -> SentFilesListener {
+    return try FfiConverterTypeSentFilesListener.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSentFilesListener_lower(_ value: SentFilesListener) -> UInt64 {
+    return FfiConverterTypeSentFilesListener.lower(value)
 }
 
 
@@ -3613,6 +4382,80 @@ public func FfiConverterTypeChoice_lower(_ value: Choice) -> RustBuffer {
 
 
 /**
+ * How `device` looks: dark or light, its colours by token and its terminal's, each `#rrggbb`, and
+ * its wallpaper; `workspace`, one it holds, to ask the wallpaper's files through.
+ */
+public struct ComputerLook: Equatable, Hashable {
+    public var device: String
+    public var workspace: String?
+    public var dark: Bool
+    public var colors: [String: String]
+    public var terminal: TerminalLook
+    public var wallpaper: Wallpaper
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(device: String, workspace: String?, dark: Bool, colors: [String: String], terminal: TerminalLook, wallpaper: Wallpaper) {
+        self.device = device
+        self.workspace = workspace
+        self.dark = dark
+        self.colors = colors
+        self.terminal = terminal
+        self.wallpaper = wallpaper
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension ComputerLook: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeComputerLook: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ComputerLook {
+        return
+            try ComputerLook(
+                device: FfiConverterString.read(from: &buf), 
+                workspace: FfiConverterOptionString.read(from: &buf), 
+                dark: FfiConverterBool.read(from: &buf), 
+                colors: FfiConverterDictionaryStringString.read(from: &buf), 
+                terminal: FfiConverterTypeTerminalLook.read(from: &buf), 
+                wallpaper: FfiConverterTypeWallpaper.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: ComputerLook, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.device, into: &buf)
+        FfiConverterOptionString.write(value.workspace, into: &buf)
+        FfiConverterBool.write(value.dark, into: &buf)
+        FfiConverterDictionaryStringString.write(value.colors, into: &buf)
+        FfiConverterTypeTerminalLook.write(value.terminal, into: &buf)
+        FfiConverterTypeWallpaper.write(value.wallpaper, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeComputerLook_lift(_ buf: RustBuffer) throws -> ComputerLook {
+    return try FfiConverterTypeComputerLook.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeComputerLook_lower(_ value: ComputerLook) -> RustBuffer {
+    return FfiConverterTypeComputerLook.lower(value)
+}
+
+
+/**
  * One of the person's devices: whether it is connected now, when it was found away, when it last
  * told anything, and when it last said what waits on the person there.
  */
@@ -3825,6 +4668,121 @@ public func FfiConverterTypeDiffFile_lift(_ buf: RustBuffer) throws -> DiffFile 
 #endif
 public func FfiConverterTypeDiffFile_lower(_ value: DiffFile) -> RustBuffer {
     return FfiConverterTypeDiffFile.lower(value)
+}
+
+
+/**
+ * Where what was said earlier in the agent's session ends, to ask for the page before it.
+ */
+public struct EarlierFrom: Equatable, Hashable {
+    public var session: String
+    public var before: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(session: String, before: UInt64) {
+        self.session = session
+        self.before = before
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension EarlierFrom: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEarlierFrom: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EarlierFrom {
+        return
+            try EarlierFrom(
+                session: FfiConverterString.read(from: &buf), 
+                before: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: EarlierFrom, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.session, into: &buf)
+        FfiConverterUInt64.write(value.before, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEarlierFrom_lift(_ buf: RustBuffer) throws -> EarlierFrom {
+    return try FfiConverterTypeEarlierFrom.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEarlierFrom_lower(_ value: EarlierFrom) -> RustBuffer {
+    return FfiConverterTypeEarlierFrom.lower(value)
+}
+
+
+/**
+ * A page of what was said earlier, oldest first, and where what was said before it ends: none
+ * when it is the first.
+ */
+public struct EarlierPage: Equatable, Hashable {
+    public var entries: [Entry]
+    public var from: EarlierFrom?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(entries: [Entry], from: EarlierFrom?) {
+        self.entries = entries
+        self.from = from
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension EarlierPage: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeEarlierPage: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> EarlierPage {
+        return
+            try EarlierPage(
+                entries: FfiConverterSequenceTypeEntry.read(from: &buf), 
+                from: FfiConverterOptionTypeEarlierFrom.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: EarlierPage, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypeEntry.write(value.entries, into: &buf)
+        FfiConverterOptionTypeEarlierFrom.write(value.from, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEarlierPage_lift(_ buf: RustBuffer) throws -> EarlierPage {
+    return try FfiConverterTypeEarlierPage.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeEarlierPage_lower(_ value: EarlierPage) -> RustBuffer {
+    return FfiConverterTypeEarlierPage.lower(value)
 }
 
 
@@ -4199,6 +5157,14 @@ public struct HomeTile: Equatable, Hashable {
      * Done since the person last opened it here.
      */
     public var unread: Bool
+    /**
+     * How many shells or tasks its agent left running when its turn ended.
+     */
+    public var background: UInt64?
+    /**
+     * Its agent is asleep: its session was let go of until someone opens it.
+     */
+    public var asleep: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -4233,7 +5199,13 @@ public struct HomeTile: Equatable, Hashable {
          */runs: String?, 
         /**
          * Done since the person last opened it here.
-         */unread: Bool) {
+         */unread: Bool, 
+        /**
+         * How many shells or tasks its agent left running when its turn ended.
+         */background: UInt64? = nil, 
+        /**
+         * Its agent is asleep: its session was let go of until someone opens it.
+         */asleep: Bool = false) {
         self.at = at
         self.name = name
         self.kind = kind
@@ -4250,6 +5222,8 @@ public struct HomeTile: Equatable, Hashable {
         self.interrupt = interrupt
         self.runs = runs
         self.unread = unread
+        self.background = background
+        self.asleep = asleep
     }
 
     
@@ -4283,7 +5257,9 @@ public struct FfiConverterTypeHomeTile: FfiConverterRustBuffer {
                 program: FfiConverterOptionString.read(from: &buf), 
                 interrupt: FfiConverterBool.read(from: &buf), 
                 runs: FfiConverterOptionString.read(from: &buf), 
-                unread: FfiConverterBool.read(from: &buf)
+                unread: FfiConverterBool.read(from: &buf), 
+                background: FfiConverterOptionUInt64.read(from: &buf), 
+                asleep: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -4304,6 +5280,8 @@ public struct FfiConverterTypeHomeTile: FfiConverterRustBuffer {
         FfiConverterBool.write(value.interrupt, into: &buf)
         FfiConverterOptionString.write(value.runs, into: &buf)
         FfiConverterBool.write(value.unread, into: &buf)
+        FfiConverterOptionUInt64.write(value.background, into: &buf)
+        FfiConverterBool.write(value.asleep, into: &buf)
     }
 }
 
@@ -5286,6 +6264,132 @@ public func FfiConverterTypeScreenUpdate_lower(_ value: ScreenUpdate) -> RustBuf
 
 
 /**
+ * A file an agent sent: its media type, and when it was sent (ms since the epoch).
+ */
+public struct SentFile: Equatable, Hashable {
+    public var id: String
+    public var name: String
+    public var size: UInt64
+    public var mediaType: String
+    public var at: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(id: String, name: String, size: UInt64, mediaType: String, at: UInt64) {
+        self.id = id
+        self.name = name
+        self.size = size
+        self.mediaType = mediaType
+        self.at = at
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SentFile: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSentFile: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SentFile {
+        return
+            try SentFile(
+                id: FfiConverterString.read(from: &buf), 
+                name: FfiConverterString.read(from: &buf), 
+                size: FfiConverterUInt64.read(from: &buf), 
+                mediaType: FfiConverterString.read(from: &buf), 
+                at: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SentFile, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.id, into: &buf)
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterUInt64.write(value.size, into: &buf)
+        FfiConverterString.write(value.mediaType, into: &buf)
+        FfiConverterUInt64.write(value.at, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSentFile_lift(_ buf: RustBuffer) throws -> SentFile {
+    return try FfiConverterTypeSentFile.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSentFile_lower(_ value: SentFile) -> RustBuffer {
+    return FfiConverterTypeSentFile.lower(value)
+}
+
+
+/**
+ * A slash command an agent takes at its prompt, without its slash.
+ */
+public struct SlashCommand: Equatable, Hashable {
+    public var name: String
+    public var description: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, description: String?) {
+        self.name = name
+        self.description = description
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SlashCommand: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSlashCommand: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SlashCommand {
+        return
+            try SlashCommand(
+                name: FfiConverterString.read(from: &buf), 
+                description: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SlashCommand, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterOptionString.write(value.description, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSlashCommand_lift(_ buf: RustBuffer) throws -> SlashCommand {
+    return try FfiConverterTypeSlashCommand.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSlashCommand_lower(_ value: SlashCommand) -> RustBuffer {
+    return FfiConverterTypeSlashCommand.lower(value)
+}
+
+
+/**
  * An agent to start: which, in which frame (none: where the workspace starts its agents), with
  * its first prompt, model and mode (none: its own; never its unattended mode unless asked).
  */
@@ -5541,6 +6645,131 @@ public func FfiConverterTypeStartable_lift(_ buf: RustBuffer) throws -> Startabl
 #endif
 public func FfiConverterTypeStartable_lower(_ value: Startable) -> RustBuffer {
     return FfiConverterTypeStartable.lower(value)
+}
+
+
+/**
+ * A message the computer took for an agent: `held` while it waits for the agent's turn to end.
+ */
+public struct TakenMessage: Equatable, Hashable {
+    public var held: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(held: Bool) {
+        self.held = held
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension TakenMessage: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTakenMessage: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TakenMessage {
+        return
+            try TakenMessage(
+                held: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: TakenMessage, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.held, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTakenMessage_lift(_ buf: RustBuffer) throws -> TakenMessage {
+    return try FfiConverterTypeTakenMessage.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTakenMessage_lower(_ value: TakenMessage) -> RustBuffer {
+    return FfiConverterTypeTakenMessage.lower(value)
+}
+
+
+public struct TerminalLook: Equatable, Hashable {
+    public var background: String
+    public var foreground: String
+    public var cursor: String
+    public var selection: String
+    /**
+     * The 16 standard colours.
+     */
+    public var ansi: [String]
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(background: String, foreground: String, cursor: String, selection: String, 
+        /**
+         * The 16 standard colours.
+         */ansi: [String]) {
+        self.background = background
+        self.foreground = foreground
+        self.cursor = cursor
+        self.selection = selection
+        self.ansi = ansi
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension TerminalLook: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeTerminalLook: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> TerminalLook {
+        return
+            try TerminalLook(
+                background: FfiConverterString.read(from: &buf), 
+                foreground: FfiConverterString.read(from: &buf), 
+                cursor: FfiConverterString.read(from: &buf), 
+                selection: FfiConverterString.read(from: &buf), 
+                ansi: FfiConverterSequenceString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: TerminalLook, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.background, into: &buf)
+        FfiConverterString.write(value.foreground, into: &buf)
+        FfiConverterString.write(value.cursor, into: &buf)
+        FfiConverterString.write(value.selection, into: &buf)
+        FfiConverterSequenceString.write(value.ansi, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTerminalLook_lift(_ buf: RustBuffer) throws -> TerminalLook {
+    return try FfiConverterTypeTerminalLook.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeTerminalLook_lower(_ value: TerminalLook) -> RustBuffer {
+    return FfiConverterTypeTerminalLook.lower(value)
 }
 
 
@@ -5880,6 +7109,76 @@ public func FfiConverterTypeToolResult_lift(_ buf: RustBuffer) throws -> ToolRes
 #endif
 public func FfiConverterTypeToolResult_lower(_ value: ToolResult) -> RustBuffer {
     return FfiConverterTypeToolResult.lower(value)
+}
+
+
+/**
+ * A tool's use unfolded: its input and what it gave back whole; `truncated` when the device cut
+ * either.
+ */
+public struct UnfoldedTool: Equatable, Hashable {
+    public var name: String
+    public var input: String?
+    public var output: String?
+    public var failed: Bool
+    public var truncated: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(name: String, input: String?, output: String?, failed: Bool, truncated: Bool) {
+        self.name = name
+        self.input = input
+        self.output = output
+        self.failed = failed
+        self.truncated = truncated
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension UnfoldedTool: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeUnfoldedTool: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> UnfoldedTool {
+        return
+            try UnfoldedTool(
+                name: FfiConverterString.read(from: &buf), 
+                input: FfiConverterOptionString.read(from: &buf), 
+                output: FfiConverterOptionString.read(from: &buf), 
+                failed: FfiConverterBool.read(from: &buf), 
+                truncated: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: UnfoldedTool, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.name, into: &buf)
+        FfiConverterOptionString.write(value.input, into: &buf)
+        FfiConverterOptionString.write(value.output, into: &buf)
+        FfiConverterBool.write(value.failed, into: &buf)
+        FfiConverterBool.write(value.truncated, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUnfoldedTool_lift(_ buf: RustBuffer) throws -> UnfoldedTool {
+    return try FfiConverterTypeUnfoldedTool.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUnfoldedTool_lower(_ value: UnfoldedTool) -> RustBuffer {
+    return FfiConverterTypeUnfoldedTool.lower(value)
 }
 
 
@@ -6325,6 +7624,91 @@ public func FfiConverterTypeWaiting_lift(_ buf: RustBuffer) throws -> Waiting {
 #endif
 public func FfiConverterTypeWaiting_lower(_ value: Waiting) -> RustBuffer {
     return FfiConverterTypeWaiting.lower(value)
+}
+
+
+/**
+ * The wallpaper: a built-in scene's name (`none` for none), `image`, `video`, or a package's live
+ * wallpaper (`@owner/package/name`); brightness and tints in percent, a tint none while what it
+ * covers is not see-through.
+ */
+public struct Wallpaper: Equatable, Hashable {
+    public var kind: String
+    public var colour: Bool
+    public var brightness: UInt8
+    public var motion: Bool
+    public var panelTint: UInt8?
+    public var contentTint: UInt8?
+    /**
+     * Which photo or video it is, to ask for it and to keep it by.
+     */
+    public var revision: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kind: String, colour: Bool, brightness: UInt8, motion: Bool, panelTint: UInt8?, contentTint: UInt8?, 
+        /**
+         * Which photo or video it is, to ask for it and to keep it by.
+         */revision: String?) {
+        self.kind = kind
+        self.colour = colour
+        self.brightness = brightness
+        self.motion = motion
+        self.panelTint = panelTint
+        self.contentTint = contentTint
+        self.revision = revision
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension Wallpaper: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWallpaper: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Wallpaper {
+        return
+            try Wallpaper(
+                kind: FfiConverterString.read(from: &buf), 
+                colour: FfiConverterBool.read(from: &buf), 
+                brightness: FfiConverterUInt8.read(from: &buf), 
+                motion: FfiConverterBool.read(from: &buf), 
+                panelTint: FfiConverterOptionUInt8.read(from: &buf), 
+                contentTint: FfiConverterOptionUInt8.read(from: &buf), 
+                revision: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: Wallpaper, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.kind, into: &buf)
+        FfiConverterBool.write(value.colour, into: &buf)
+        FfiConverterUInt8.write(value.brightness, into: &buf)
+        FfiConverterBool.write(value.motion, into: &buf)
+        FfiConverterOptionUInt8.write(value.panelTint, into: &buf)
+        FfiConverterOptionUInt8.write(value.contentTint, into: &buf)
+        FfiConverterOptionString.write(value.revision, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWallpaper_lift(_ buf: RustBuffer) throws -> Wallpaper {
+    return try FfiConverterTypeWallpaper.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWallpaper_lower(_ value: Wallpaper) -> RustBuffer {
+    return FfiConverterTypeWallpaper.lower(value)
 }
 
 
@@ -8132,6 +9516,30 @@ public func FfiConverterTypeWaitKind_lower(_ value: WaitKind) -> RustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionUInt8: FfiConverterRustBuffer {
+    typealias SwiftType = UInt8?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterUInt8.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterUInt8.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
     typealias SwiftType = UInt32?
 
@@ -8228,6 +9636,54 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeComputerLook: FfiConverterRustBuffer {
+    typealias SwiftType = ComputerLook?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeComputerLook.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeComputerLook.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeEarlierFrom: FfiConverterRustBuffer {
+    typealias SwiftType = EarlierFrom?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeEarlierFrom.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeEarlierFrom.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypePairsWith: FfiConverterRustBuffer {
     typealias SwiftType = PairsWith?
 
@@ -8292,6 +9748,30 @@ fileprivate struct FfiConverterOptionTypeProgram: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeProgram.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeTakenMessage: FfiConverterRustBuffer {
+    typealias SwiftType = TakenMessage?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeTakenMessage.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeTakenMessage.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -8867,6 +10347,56 @@ fileprivate struct FfiConverterSequenceTypeScreenLine: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeSentFile: FfiConverterRustBuffer {
+    typealias SwiftType = [SentFile]
+
+    public static func write(_ value: [SentFile], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeSentFile.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SentFile] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [SentFile]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeSentFile.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypeSlashCommand: FfiConverterRustBuffer {
+    typealias SwiftType = [SlashCommand]
+
+    public static func write(_ value: [SlashCommand], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeSlashCommand.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [SlashCommand] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [SlashCommand]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeSlashCommand.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypeStartOption: FfiConverterRustBuffer {
     typealias SwiftType = [StartOption]
 
@@ -9425,7 +10955,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_hive_phone_ffi_checksum_method_connecting_words() != 33811) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_hive_phone_ffi_checksum_method_conversation_earlier() != 17912) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_conversation_earlier_from() != 22420) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_hive_phone_ffi_checksum_method_conversation_stop() != 58626) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_conversation_unfold() != 26553) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_conversationlistener_said() != 25321) {
@@ -9443,10 +10982,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_hive_phone_ffi_checksum_method_phone_close_agent() != 46941) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_hive_phone_ffi_checksum_method_phone_commands() != 36230) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_hive_phone_ffi_checksum_method_phone_diff() != 8750) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_phone_interrupt() != 61311) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_phone_send_message() != 5098) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_phone_start() != 37023) {
@@ -9456,6 +11001,15 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_phone_conversation() != 45358) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_phone_look() != 64923) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_phone_wallpaper_file() != 15447) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_phone_wallpaper_media() != 54173) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_phone_answer() != 5893) {
@@ -9509,6 +11063,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_hive_phone_ffi_checksum_method_phone_read_notice() != 25086) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_hive_phone_ffi_checksum_method_phone_sent_files() != 34488) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_hive_phone_ffi_checksum_method_phone_open_view() != 40060) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -9516,6 +11073,18 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_phone_views() != 29525) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_fileprogress_came() != 51276) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_sentfiles_fetch() != 31168) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_sentfiles_stop() != 7546) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_sentfileslistener_listed() != 42599) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_viewlistener_said() != 10527) {
@@ -9571,8 +11140,10 @@ private let initializationResult: InitializationResult = {
     }
 
     uniffiCallbackInitConversationListener()
+    uniffiCallbackInitFileProgress()
     uniffiCallbackInitOverviewListener()
     uniffiCallbackInitScreenListener()
+    uniffiCallbackInitSentFilesListener()
     uniffiCallbackInitViewListener()
     return InitializationResult.ok
 }()

@@ -31,7 +31,7 @@ const platform = process.env.PHONE_APP === "android" || process.env.PHONE_APP ==
  *  runner each `TEST_RUNNER_NAME` it is given. */
 type Told = Record<
   | "PAIR_LINK" | "PAIR_PERSON" | "PAIR_COMPUTER" | "PAIR_AGENT" | "PAIR_LINE" | "PAIR_SAID" | "PAIR_MESSAGE" | "PAIR_ANSWER" | "PAIR_HEARD"
-  | "PAIR_VIEW" | "PAIR_VIEW_AGENT" | "PAIR_VIEW_SELECTED",
+  | "PAIR_FILE" | "PAIR_GROUND" | "PAIR_VIEW" | "PAIR_VIEW_AGENT" | "PAIR_VIEW_SELECTED",
   string
 >;
 
@@ -157,6 +157,10 @@ test("the phone app pairs with the computer by the link it shows, finds it and i
   const installed = spawnSync("bun", [CLI, "plugins", "install", VIEW, "--json"], { encoding: "utf8", env: { ...process.env, XDG_CONFIG_HOME: path.join(root, "desktop") } });
   expect(installed.status, installed.stdout + installed.stderr).toBe(0);
 
+  // The colour of its pages, which the phone takes.
+  await desktop.evaluate(() => window.hive.settingsSet("appearance.wallpaper.kind", "none"));
+  await desktop.evaluate(() => window.hive.settingsSet("appearance.palette.bg", "#123456"));
+
   // Settings → Connect: the link, and the phone's own UI test with it, told what it should find
   // there; the person here says the phone asking is theirs.
   const told: Told = {
@@ -169,12 +173,22 @@ test("the phone app pairs with the computer by the link it shows, finds it and i
     PAIR_MESSAGE: "Priya says ship it",
     PAIR_ANSWER: "You said Priya says ship it",
     PAIR_HEARD: "heard: Priya says ship it",
+    PAIR_FILE: "notes.txt",
+    PAIR_GROUND: "#123456",
     PAIR_VIEW: "Priya's phone board",
     // The agent's tile as the view's page lists it: its name on the board.
     PAIR_VIEW_AGENT: "Talker #1",
     PAIR_VIEW_SELECTED: "Selected: Talker #1",
   };
-  const answered = itsMe(desktop, 300_000);
+  // Once the phone is the person's, the agent sends it a file, as `hive ctl` there does.
+  fs.writeFileSync(path.join(repo, told.PAIR_FILE), "ship it on Friday\n");
+  const answered = itsMe(desktop, 300_000).then(() => expect.poll(() => {
+    const sent = spawnSync("bun", [CLI, "ctl", "send-file", path.join(repo, told.PAIR_FILE), "--tile", tile, "--json"], { encoding: "utf8", cwd: repo, env: {
+      ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(root!, "desktop"), HIVE_SETTINGS: path.join(root!, "desktop", "settings.json"),
+      HIVEMIND_APP_DATA: path.join(root!, "desktop", "hivemind-dev"), HCP_TOKEN: "", HIVEMIND_TILE: "", HIVE_DRIVE_SOCK: "", HIVE_HCP_SOCK: "",
+    } });
+    return [sent.status, sent.stderr];
+  }, { timeout: 60_000, intervals: [2_000] }).toEqual([0, ""]));
   const ran = await runPhoneTest(platform!, told, testInfo);
   await answered;
   expect(ran.code, `the phone's UI test (its output: ${testInfo.outputPath(platform!)}):\n${ran.tail}`).toBe(0);

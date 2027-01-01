@@ -25,7 +25,10 @@ struct AgentScreen: View {
     @State private var session: TerminalSession
     @State private var chat: ChatSession
     @State private var terminalOpen = false
-    @State private var reply = ""
+    @State private var draft = Draft()
+    @State private var awayForLong = false
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var composing: Composing? = nil
     @State private var showingDiff = false
     @State private var openedTool: ToolUse? = nil
@@ -35,7 +38,7 @@ struct AgentScreen: View {
         self.model = model
         self.ref = ref
         _session = State(initialValue: TerminalSession(agent: ref))
-        _chat = State(initialValue: ChatSession(agent: ref))
+        _chat = State(initialValue: ChatSession(agent: ref, outbox: model.outbox))
     }
 
     /// The agent as the newest overview has it; nil a moment after it was started, or once closed.
@@ -54,6 +57,7 @@ struct AgentScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            connection
             if terminalShown {
                 if let agent, let waiting = agent.waiting {
                     waitCard(agent, waiting)
@@ -69,7 +73,7 @@ struct AgentScreen: View {
             }
             ZStack {
                 if hasChat {
-                    ChatScreen(session: chat, shown: !terminalShown, wait: chatWait) { use in
+                    ChatScreen(session: chat, shown: !terminalShown, wait: chatWait, sendingActions: sendingActions) { use in
                         openedTool = use
                     }
                     .accessibilityHidden(terminalShown)
@@ -78,9 +82,12 @@ struct AgentScreen: View {
                     TerminalScreen(session: session)
                 }
             }
+            unsent
+            working
             composer
         }
-        .background(Look.background)
+        .background { if seesThrough { ChatGround(look: model.look) } else { Look.background.ignoresSafeArea() } }
+        .toolbarBackground(seesThrough ? .hidden : .automatic, for: .navigationBar)
         .navigationTitle(agent?.name ?? "Agent")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(terminalOpen)
@@ -139,18 +146,21 @@ struct AgentScreen: View {
             DiffScreen(model: model, agent: ref)
         }
         .navigationDestination(item: $openedTool) { use in
-            ToolScreen(use: use)
+            ToolScreen(use: use) { try await chat.unfold($0) }
         }
         .sheet(item: $composing) { item in
             AnswerSheet(model: model, agent: item.agent, waiting: item.waiting)
         }
         .onAppear {
             session.start(on: model.phone)
-            chat.start(on: model.phone)
+            chat.follow(on: model.phone)
         }
         .onDisappear {
             session.stop()
+            // A tool opened over it is read whole through the chat, which goes on behind.
+            guard openedTool == nil else { return }
             chat.stop()
+            model.outbox.forgetSent(to: ref)
         }
     }
 
@@ -234,76 +244,104 @@ struct AgentScreen: View {
         session.beginTyping()
     }
 
-    /// A raised card pinned under the conversation: Type on the left, the message, and a round send
-    /// on the right, which stops the agent's turn while nothing is typed and it can be stopped.
     private var composer: some View {
-        HStack(spacing: 8) {
-            Button {
-                typeIntoTerminal()
-            } label: {
-                Image(systemName: "keyboard")
-                    .foregroundStyle(Look.secondary)
-                    .frame(width: 36, height: 36)
-            }
-            .accessibilityLabel("Type into its terminal")
-            .disabled(session.holder != nil || session.end != nil)
-            TextField("Message \(agent?.name ?? "it")", text: $reply)
-                .textFieldStyle(.plain)
-                .foregroundStyle(Look.text)
-                .submitLabel(.send)
-                .onSubmit(send)
-                .accessibilityIdentifier("agent.reply")
-            if reply.isEmpty, let agent, AgentLook.offersStop(agent) {
-                Button {
-                    model.act { _ = try await model.phone.interrupt(agent: ref) }
-                } label: {
-                    Image(systemName: "stop.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Look.onPrimary)
-                        .frame(width: 34, height: 34)
-                        .background(Look.text, in: Circle())
-                }
-                .accessibilityLabel("Stop")
-            } else {
-                let empty = reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                Button(action: send) {
-                    Image(systemName: "arrow.up")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Look.onPrimary)
-                        .frame(width: 34, height: 34)
-                        .background(Look.text.opacity(empty ? 0.25 : 1), in: Circle())
-                }
-                .accessibilityLabel("Send")
-                .accessibilityIdentifier("agent.send")
-                .disabled(empty)
-            }
-        }
-        .padding(.leading, 6)
-        .padding(.trailing, 8)
-        .padding(.vertical, 6)
-        .raisedCard(floating: true)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        Composer(
+            name: agent?.name ?? "it", draft: $draft,
+            canType: session.holder == nil && session.end == nil,
+            canStop: agent.map(AgentLook.offersStop) ?? false,
+            type: typeIntoTerminal,
+            stop: interrupt,
+            send: send,
+            commands: { try await model.phone.commands(agent: ref) },
+            problem: { model.notice = $0 })
     }
 
-    /// A message to the agent (`send`), as the person; kept in the box if it does not go.
-    private func send() {
-        let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        reply = ""
-        model.act {
-            let went: Bool
-            do {
-                went = try await model.phone.send(agent: ref, text: text)
-            } catch {
-                if reply.isEmpty { reply = text }
-                throw error
-            }
-            if !went {
-                if reply.isEmpty { reply = text }
-                model.notice = "No agent runs there now."
+    /// Its device is not connected now: said once that lasts, not in the moment it takes to connect
+    /// as the app opens.
+    @ViewBuilder
+    private var connection: some View {
+        let device = model.overview.devices.first { $0.id == ref.device }
+        let away = device.map { !$0.reachable } ?? false
+        Group {
+            if away && awayForLong, let device {
+                Label("Reconnecting to \(device.name)…", systemImage: "wifi.slash")
+                    .font(.footnote)
+                    .foregroundStyle(Look.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(Look.raised)
+                    .accessibilityIdentifier("agent.reconnecting")
             }
         }
+        .task(id: away) {
+            awayForLong = false
+            guard away else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            awayForLong = true
+        }
+    }
+
+    /// For how long it has been at work, over the box while its chat shows.
+    @ViewBuilder
+    private var working: some View {
+        if !terminalShown, let agent, case .working = agent.state, let since = agent.since {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.mini)
+                    Text("Working · \(Ago.elapsed(since: since, now: context.date))")
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(Look.tertiary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+            }
+        }
+    }
+
+    /// Over its terminal, which shows them not: its messages still on their way, or not sent.
+    @ViewBuilder
+    private var unsent: some View {
+        if terminalShown {
+            ForEach(model.outbox.of(ref).filter { $0.stage != .sent }) { item in
+                SendingRow(item: item, actions: sendingActions)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 6)
+            }
+        }
+    }
+
+    /// Its chat lets the computer's wallpaper through, as the computer's tools do.
+    private var seesThrough: Bool {
+        guard !terminalShown, !solid, contrast != .increased else { return false }
+        if case .none = model.look.paper { return false }
+        return model.look.look?.wallpaper.contentTint != nil
+    }
+
+    private var sendingActions: SendingActions {
+        let sendNow: (() -> Void)? = agent?.canInterrupt == true ? { interrupt() } : nil
+        return SendingActions(
+            sendNow: sendNow,
+            tryAgain: { model.outbox.tryAgain($0) },
+            putBack: { item in
+                if draft.putBack(item.text, item.photos) {
+                    model.outbox.forget(item)
+                } else {
+                    model.notice = "A message takes at most \(PickedPhoto.most) photos: send or remove those in the box first."
+                }
+            })
+    }
+
+    private func interrupt() {
+        model.act { _ = try await model.phone.interrupt(agent: ref) }
+    }
+
+    /// A message to the agent, as the person: in its chat at once, as it goes (`Outbox`).
+    private func send() {
+        guard !draft.isEmpty else { return }
+        model.outbox.add(draft.words, draft.photos, to: ref)
+        draft = Draft()
     }
 }
 

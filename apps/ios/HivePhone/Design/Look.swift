@@ -4,35 +4,42 @@ import UIKit
 /// The phone's colours as UIKit draws them, light and dark: neutral greyscale, with colour kept for
 /// what waits on the person, what failed, what is done and a diff's lines.
 enum Tones {
-    static var background: UIColor { tone(0xffffff, 0x191919) }
+    static var background: UIColor { tone(0xffffff, 0x191919, "bg") }
     /// Cards, sheets and the composer.
-    static var raised: UIColor { tone(0xf7f7f7, 0x212121) }
+    static var raised: UIColor { tone(0xf7f7f7, 0x212121, "bg2") }
     /// A chosen chip, a pressed control.
-    static var selected: UIColor { tone(0xededed, 0x2b2b2b) }
-    static var text: UIColor { tone(0x171717, 0xf4f4f4) }
-    static var secondary: UIColor { tone(0x5d5d5d, 0xa3a3a3) }
+    static var selected: UIColor { tone(0xededed, 0x2b2b2b, "bg3") }
+    static var text: UIColor { tone(0x171717, 0xf4f4f4, "fg") }
+    static var secondary: UIColor { tone(0x5d5d5d, 0xa3a3a3, "fg2") }
     /// The faintest text; as the secondary when the person asks for more contrast.
     static var tertiary: UIColor {
         UIColor { traits in
             let dark = traits.userInterfaceStyle == .dark
+            if let theirs = traits[ComputerColoursTrait.self]?.palette[traits.accessibilityContrast == .high ? "fg2" : "fg3"] {
+                return Tones.rgb(theirs)
+            }
             if traits.accessibilityContrast == .high { return Tones.rgb(dark ? 0xa3a3a3 : 0x5d5d5d) }
             return Tones.rgb(dark ? 0x6e6e6e : 0x8f8f8f)
         }
     }
-    static var hairline: UIColor { tone(0xe5e5e5, 0x2e2e2e) }
+    static var hairline: UIColor { tone(0xe5e5e5, 0x2e2e2e, "line") }
     /// An outlined button's edge.
-    static var outline: UIColor { tone(0xd4d4d4, 0x3d3d3d) }
+    static var outline: UIColor { tone(0xd4d4d4, 0x3d3d3d, "line2") }
     /// The text on a filled button.
-    static var onPrimary: UIColor { tone(0xffffff, 0x171717) }
-    static var waiting: UIColor { tone(0xb26a00, 0xe8a64a) }
-    static var failed: UIColor { tone(0xd73a49, 0xf0707b) }
-    static var done: UIColor { tone(0x258b20, 0x5fbf57) }
+    static var onPrimary: UIColor { tone(0xffffff, 0x171717, "bg") }
+    static var waiting: UIColor { tone(0xb26a00, 0xe8a64a, "warn") }
+    static var failed: UIColor { tone(0xd73a49, 0xf0707b, "err") }
+    static var done: UIColor { tone(0x258b20, 0x5fbf57, "ok") }
 
-    static func tone(_ light: UInt32, _ dark: UInt32) -> UIColor {
-        UIColor { traits in Tones.rgb(traits.userInterfaceStyle == .dark ? dark : light) }
+    /// The phone's own colour, light and dark, or the computer's `token` when it says its colours.
+    static func tone(_ light: UInt32, _ dark: UInt32, _ token: String? = nil) -> UIColor {
+        UIColor { traits in
+            if let token, let theirs = traits[ComputerColoursTrait.self]?.palette[token] { return Tones.rgb(theirs) }
+            return Tones.rgb(traits.userInterfaceStyle == .dark ? dark : light)
+        }
     }
 
-    private static func rgb(_ value: UInt32) -> UIColor {
+    static func rgb(_ value: UInt32) -> UIColor {
         UIColor(
             red: CGFloat((value >> 16) & 0xff) / 255,
             green: CGFloat((value >> 8) & 0xff) / 255,
@@ -86,22 +93,40 @@ enum Look {
 extension View {
     /// Raised off the page: a card, the composer, a prompt. `floating` adds a soft shadow.
     func raisedCard(floating: Bool = false) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Look.cardRadius, style: .continuous)
-        return background(Look.raised, in: shape)
-            .overlay { shape.strokeBorder(Look.hairline, lineWidth: 1) }
-            .shadow(color: .black.opacity(floating ? 0.06 : 0), radius: 8, x: 0, y: 2)
+        modifier(RaisedCard(floating: floating))
     }
 
     /// A row of a plain list on the page's own ground, its separator a hairline.
     func pageRow() -> some View {
-        listRowBackground(Look.background)
-            .listRowSeparatorTint(Look.hairline)
+        modifier(PageRow())
     }
 
-    /// A screen on the page's own ground.
+    /// A screen on the page's own ground, or on the computer's wallpaper.
     func pageGround() -> some View {
-        scrollContentBackground(.hidden)
-            .background(Look.background)
+        modifier(PageGround())
+    }
+}
+
+private struct RaisedCard: ViewModifier {
+    let floating: Bool
+    @Environment(\.overWallpaper) private var overWallpaper
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Look.cardRadius, style: .continuous)
+        content
+            .background(Look.raised.opacity(overWallpaper ? 0.6 : 1), in: shape)
+            .overlay { shape.strokeBorder(Look.hairline, lineWidth: 1) }
+            .shadow(color: .black.opacity(floating ? 0.06 : 0), radius: 8, x: 0, y: 2)
+    }
+}
+
+private struct PageRow: ViewModifier {
+    @Environment(\.overWallpaper) private var overWallpaper
+
+    func body(content: Content) -> some View {
+        content
+            .listRowBackground(overWallpaper ? Color.clear : Look.background)
+            .listRowSeparatorTint(Look.hairline)
     }
 }
 

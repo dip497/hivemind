@@ -88,6 +88,11 @@ final class TerminalSession {
         watch?.typeKeys(keys: keys)
     }
 
+    /// A tap at the cell `col`, `row` (from 1): whether the program took it as a click.
+    func click(col: UInt16, row: UInt16) -> Bool {
+        holder == nil && watch?.click(col: col, row: row) == true
+    }
+
     /// The phone's keyboard, typing into the terminal: now, or once its view is on screen.
     func beginTyping() {
         if let view, view.window != nil {

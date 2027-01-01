@@ -36,6 +36,8 @@ final class ComputerUITests: XCTestCase {
         let message = try given("PAIR_MESSAGE")
         let answer = try given("PAIR_ANSWER")
         let heard = try given("PAIR_HEARD")
+        let file = try given("PAIR_FILE")
+        let ground = try given("PAIR_GROUND")
         let view = try given("PAIR_VIEW")
         let viewAgent = try given("PAIR_VIEW_AGENT")
         let selected = try given("PAIR_VIEW_SELECTED")
@@ -64,6 +66,9 @@ final class ComputerUITests: XCTestCase {
         XCTAssertTrue(showing(computer, in: app).waitForExistence(timeout: 120), "\(computer) is among the agents' devices")
         let row = showing(agent, in: app)
         XCTAssertTrue(row.waitForExistence(timeout: 120), "\(agent) is among the agents")
+        if !ground.isEmpty {
+            XCTAssertTrue(shownGround(ground, in: app), "Home is in the computer's own colour, \(ground)")
+        }
         row.tap()
 
         // Its terminal, from the header: fitted to the phone, and the line the agent printed, as its
@@ -92,6 +97,32 @@ final class ComputerUITests: XCTestCase {
         // submit label), and a tap by "Send" finds both.
         app.buttons["agent.send"].tap()
         XCTAssertTrue(showing(answer, in: app).waitForExistence(timeout: 60), "the agent answered: \(answer)")
+
+        // The file the agent sent, small enough to come by itself: there to save.
+        XCTAssertTrue(app.buttons["Save \(file)"].waitForExistence(timeout: 60), "\(file) is there to save")
+
+        // Tools used one after another are one line, which opens to them, and one of them to itself whole.
+        reply.tap()
+        reply.typeText("tools\n")
+        let fold = showing("Run 2 · Edit 1", in: app)
+        XCTAssertTrue(fold.waitForExistence(timeout: 60), "the tools are folded into one line")
+        XCTAssertFalse(showing("make test", in: app).exists, "what they ran is folded away")
+        XCTAssertTrue(showing("You said tools", in: app).waitForExistence(timeout: 60), "the agent answered")
+        fold.tap()
+        let ran = showing("make test", in: app)
+        XCTAssertTrue(ran.waitForExistence(timeout: 10), "opened, the line shows what they ran")
+        ran.tap()
+        XCTAssertTrue(app.navigationBars["Bash"].waitForExistence(timeout: 10), "a tool opens on its own screen")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(showing("You said tools", in: app).waitForExistence(timeout: 10), "the chat is as it was")
+
+        // What it asks is answered by a tap.
+        reply.tap()
+        reply.typeText("ask\n")
+        let red = app.buttons["Red"]
+        XCTAssertTrue(red.waitForExistence(timeout: 60), "the agent's question offers Red")
+        red.tap()
+        XCTAssertTrue(showing("ask answered 1", in: app).waitForExistence(timeout: 60), "the agent heard Red")
 
         // The reply box gives the keyboard back (nothing is left in it to send).
         if app.keyboards.firstMatch.exists {
@@ -133,16 +164,37 @@ final class ComputerUITests: XCTestCase {
         start.tap()
         // A simulator always has a passcode (it takes any), so the lock is asked as on a phone with
         // one: the system's passcode screen over the app, in SpringBoard, saying why with the app's
-        // reason. It has no Cancel button of its own: its keyboard's return key is "cancel" while
-        // nothing is typed. Cancelled, nothing is started, which the computer checks on its board
+        // reason. Its keyboard's return key is "cancel" while nothing is typed; from
+        // iOS 27 a button over it closes it instead. Cancelled, nothing is started, which the computer checks on its board
         // after.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let why = springboard.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "\(view) asks.")).firstMatch
         XCTAssertTrue(why.waitForExistence(timeout: 60), "the phone's lock was asked first, for \(view); the app showed: \(texts(app))")
-        let cancel = springboard.keyboards.buttons.matching(NSPredicate(format: "label ==[c] %@", "cancel")).firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "the passcode screen can be cancelled")
+        let cancel = springboard.buttons.matching(NSPredicate(format: "label ==[c] 'cancel' OR label ==[c] 'close'")).firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "the passcode screen can be cancelled; it showed: \(springboard.buttons.allElementsBoundByIndex.map(\.label))")
         cancel.tap()
         XCTAssertEqual(gone(why), .completed, "the lock's prompt went")
+    }
+
+    /// Waits ten seconds at most for the page's left edge, halfway down, to be the colour `hex`.
+    @MainActor
+    private func shownGround(_ hex: String, in app: XCUIApplication) -> Bool {
+        let value = Int(hex.dropFirst(), radix: 16) ?? 0
+        let wanted = [value >> 16 & 0xff, value >> 8 & 0xff, value & 0xff]
+        for _ in 0..<10 {
+            if let image = app.screenshot().image.cgImage,
+               let edge = image.cropping(to: CGRect(x: 6, y: image.height / 2, width: 1, height: 1)) {
+                var pixel = [UInt8](repeating: 0, count: 4)
+                let context = CGContext(
+                    data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                context?.draw(edge, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                // A screenshot is in the screen's own colours: near is the same.
+                if zip(pixel, wanted).allSatisfy({ abs(Int($0) - $1) <= 6 }) { return true }
+            }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        return false
     }
 
     /// Waits a minute at most for `terminal` to show `line` among the lines in sight.

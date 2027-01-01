@@ -5,6 +5,7 @@ import SwiftUI
 struct AgentRow: View {
     let agent: Agent
     let now: Date
+    var standing = Standing()
 
     var body: some View {
         HStack(spacing: 10) {
@@ -30,8 +31,9 @@ struct AgentRow: View {
     }
 
     private var detail: String {
-        var parts = [AgentLook.word(agent.state)]
+        var parts = [standing.asleep ? "asleep" : AgentLook.word(agent.state)]
         if let program = agent.program { parts.append(program.label) }
+        if standing.running > 0 { parts.append("\(standing.running) running") }
         return parts.joined(separator: " · ")
     }
 }

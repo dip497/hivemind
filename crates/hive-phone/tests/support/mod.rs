@@ -174,6 +174,8 @@ pub struct Desk {
     /// what the phone asked, as it asked.
     pub earlier: Arc<Mutex<Option<(Value, u64)>>>,
     pub asked_earlier: Arc<Mutex<Vec<Value>>>,
+    /// Where what was said earlier ends, as the answer to following from no cursor says.
+    pub before: Arc<Mutex<Option<u64>>>,
     /// The connections the phone made, while they last.
     connections: Arc<Mutex<Vec<Connection>>>,
     on_unpair: Arc<Mutex<Option<OnUnpair>>>,
@@ -198,6 +200,7 @@ struct Serving {
     sent_asked: Arc<Mutex<Vec<u64>>>,
     earlier: Arc<Mutex<Option<(Value, u64)>>>,
     asked_earlier: Arc<Mutex<Vec<Value>>>,
+    before: Arc<Mutex<Option<u64>>>,
     on_unpair: Arc<Mutex<Option<OnUnpair>>>,
 }
 
@@ -246,6 +249,7 @@ impl Desk {
             sent_asked: Arc::default(),
             earlier: Arc::default(),
             asked_earlier: Arc::default(),
+            before: Arc::default(),
             connections: Arc::default(),
             on_unpair: Arc::default(),
         };
@@ -266,6 +270,7 @@ impl Desk {
             sent_asked: desk.sent_asked.clone(),
             earlier: desk.earlier.clone(),
             asked_earlier: desk.asked_earlier.clone(),
+            before: desk.before.clone(),
             on_unpair: desk.on_unpair.clone(),
         };
         let (dialled, closed) = (desk.dialled.clone(), desk.closed.clone());
@@ -644,8 +649,14 @@ async fn converse(mut send: SendStream, mut recv: RecvStream, asked: &Value, ser
         let (entries, at) = after(&now.said, cursor);
         (now.id.clone(), entries, at)
     };
-    let answer = json!({ "id": id,
+    let mut answer = json!({ "id": id,
         "result": { "entries": entries, "cursor": at, "session": following } });
+    if let (None, Some(before)) = (
+        &serving.asked_from.lock().unwrap().last().cloned().flatten(),
+        *serving.before.lock().unwrap(),
+    ) {
+        answer["result"]["before"] = json!(before);
+    }
     if write_frame(&mut send, answer.to_string().as_bytes())
         .await
         .is_err()

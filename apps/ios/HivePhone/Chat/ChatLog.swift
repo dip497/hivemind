@@ -20,9 +20,9 @@ struct ChatRow: Equatable {
     var tool: ToolUse? {
         switch said {
         case .tool(let tool, let result):
-            return ToolUse(name: tool.name, input: tool.about, result: result)
+            return ToolUse(id: tool.id, name: tool.name, input: tool.about, result: result)
         case .result(let result):
-            return ToolUse(name: "Output", input: nil, result: result)
+            return ToolUse(id: result.of, name: "Output", input: nil, result: result)
         case .person, .agent:
             return nil
         }
@@ -50,6 +50,13 @@ struct ChatLog {
     private var shown: Set<String> = []
     /// Each tool use's row, by the use's id.
     private var uses: [String: Int] = [:]
+    /// Each row's place, by its id.
+    private var places: [String: Int] = [:]
+
+    /// The row of the entry `id`.
+    func row(_ id: String) -> ChatRow? {
+        places[id].map { rows[$0] }
+    }
 
     mutating func take(_ entries: [Entry], anew: Bool) -> Change {
         var change = Change()
@@ -57,6 +64,7 @@ struct ChatLog {
             rows.removeAll()
             shown.removeAll()
             uses.removeAll()
+            places.removeAll()
             ended = nil
             change.reset = true
         }
@@ -79,10 +87,36 @@ struct ChatLog {
             case .toolOutput(let result):
                 said = .result(result)
             }
+            places[entry.id] = rows.count
             rows.append(ChatRow(id: entry.id, at: entry.at, said: said))
         }
         change.appended = start..<rows.count
         return change
+    }
+
+    /// Puts a page of what was said earlier above all of it; a result that stood alone goes under its
+    /// use when the page has it. What it changed is by the rows' places after.
+    mutating func prepend(_ entries: [Entry]) -> Change {
+        var page = ChatLog()
+        _ = page.take(entries.filter { !shown.contains($0.id) }, anew: true)
+        var updated: [String] = []
+        rows.removeAll { row in
+            guard case .result(let result) = row.said, let use = page.uses[result.of],
+                  case .tool(let tool, nil) = page.rows[use].said
+            else { return false }
+            page.rows[use].said = .tool(tool, result: result)
+            updated.append(page.rows[use].id)
+            return true
+        }
+        rows = page.rows + rows
+        shown.formUnion(page.shown)
+        uses = [:]
+        places = [:]
+        for (index, row) in rows.enumerated() {
+            places[row.id] = index
+            if case .tool(let tool, _) = row.said { uses[tool.id] = index }
+        }
+        return Change(updated: rows.indices.filter { updated.contains(rows[$0].id) })
     }
 
     /// Told once, last: whether this is the first time.
