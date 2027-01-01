@@ -372,6 +372,11 @@ export interface FilesHere {
   follow(path: string, changed: () => void): () => void;
   /** The person picks a file, in the system's dialog; null when they call it off. */
   pick(folder: string): Promise<string | null>;
+  /** Opens it in the system's default app, or a folder in the file manager. What could run is only
+   *  shown in its folder (`"shown"`). Rejects with why when neither worked. */
+  openInApp(path: string): Promise<"opened" | "shown">;
+  /** Shows it in its folder, in the file manager. */
+  showInFolder(path: string): Promise<void>;
 }
 
 export interface HiveIpc {
@@ -814,9 +819,6 @@ export interface HiveIpc {
   fileWrite(repoPath: string, relPath: string, contents: string): Promise<void>;
   /** Any file on this computer, for the Code tile. Absent in a browser tab. */
   filesHere?: FilesHere;
-  /** Open a path clicked in the terminal with the OS default app (xdg-open).
-   *  Resolves relatives against `cwd`; must exist; refuses `.desktop` + remote. */
-  openPathInApp?(cwd: string, target: string): Promise<{ ok: boolean; error?: string }>;
 
   /** Append one diagnostics line to userData/render-diag.log (auto-rotated).
    *  Used by the terminal render-quality probe so blurry-text reports can be

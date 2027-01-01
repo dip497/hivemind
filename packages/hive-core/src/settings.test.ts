@@ -351,6 +351,13 @@ describe("settings schema", () => {
     expect(mergeSettings({ quit: { whenRunning: "keep-running" } }, stop).quit.whenRunning).toBe("keep-running");
   });
 
+  test("open: links and files open in Hivemind until changed, each on its own, and only to a known choice", () => {
+    expect(mergeSettings({}).open).toEqual({ links: "hivemind", files: "hivemind" });
+    const links = mergeSettings({ open: { links: "default-app" } });
+    expect(links.open).toEqual({ links: "default-app", files: "hivemind" });
+    expect(mergeSettings({ open: { links: "chrome", files: "default-app" } }, links).open).toEqual({ links: "default-app", files: "default-app" });
+  });
+
   test("profile: a name and colour are kept as given and cleared by empty; a bad one keeps what was there", () => {
     expect(mergeSettings({}).profile).toEqual({ name: "", color: "" });
     const set = mergeSettings({ profile: { name: "  Priya Shah  ", color: "#3B82F6" } });

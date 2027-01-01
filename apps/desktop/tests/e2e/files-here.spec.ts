@@ -194,3 +194,67 @@ test("a path written over the row the pointer is on, as a full-screen program dr
   await expect.poll(async () => { await over(6); await over(3); await page.waitForTimeout(50); return term.locator(".xterm-cursor-pointer").count(); }, { timeout: 5_000 }).toBe(1);
   await page.keyboard.press("Control+c");
 });
+
+test("a document opens in the system's default app, outside the project too; what could run is only shown in its folder", async () => {
+  // The system's own openers, heard instead of run.
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as unknown as { opened: string[] };
+    g.opened = [];
+    shell.openPath = async (p) => { g.opened.push(`open ${p}`); return ""; };
+    shell.showItemInFolder = (p) => { g.opened.push(`show ${p}`); };
+  });
+  const opened = () => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.splice(0));
+  const sheet = path.join(other, "QA child-scope-8.7.9.xlsx");
+  fs.writeFileSync(sheet, "PK");
+  fs.writeFileSync(path.join(other, "setup.dmg"), "x");
+  fs.writeFileSync(path.join(other, "run.command"), "#!/bin/sh\n", { mode: 0o755 });
+  fs.symlinkSync(path.join(other, "run.command"), path.join(other, "report.pdf"));
+  fs.mkdirSync(path.join(other, "Tool.app"));
+  for (const [file, done] of [
+    [sheet, `open ${sheet}`],
+    [path.join(other, "setup.dmg"), `show ${path.join(other, "setup.dmg")}`],
+    [path.join(other, "report.pdf"), `show ${path.join(other, "run.command")}`],
+    [path.join(other, "Tool.app"), `show ${path.join(other, "Tool.app")}`],
+    [other, `open ${other}`],
+  ] as const) {
+    await printAndOpen(file);
+    await expect.poll(opened, { timeout: 5_000 }).toEqual([done]);
+  }
+  // A file the Code tile does show is one button from its app.
+  await printAndOpen("a.ts");
+  await expect(tab("a.ts")).toHaveAttribute("aria-selected", "true", { timeout: 10_000 });
+  await show(code());
+  await code().getByRole("button", { name: "Open in default app" }).dispatchEvent("click");
+  await expect.poll(opened, { timeout: 5_000 }).toEqual([`open ${path.join(repo, "a.ts")}`]);
+});
+
+test("with Links and files set to the system's apps, a link goes to the browser and a file to its app; a script stays in the Code tile", async () => {
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as unknown as { opened: string[] };
+    g.opened = [];
+    shell.openPath = async (p) => { g.opened.push(`open ${p}`); return ""; };
+    shell.openExternal = async (u) => { g.opened.push(`browse ${u}`); };
+  });
+  const opened = () => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.splice(0));
+  fs.writeFileSync(path.join(repo, "deploy.sh"), "echo deploy\n");
+  const url = "http://127.0.0.1:9/page";
+  // With the Browser tool off, a link has no tile to open in and goes to the system's browser anyway.
+  await page.evaluate(() => window.hive.settingsSet("plugins.state.tool:@hivemind/web", { enabled: true }));
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("hivemind:open-settings", { detail: { page: "opening" } })));
+  for (const [label, choice] of [["Links", "Default browser"], ["Files", "Default app"]] as const) {
+    await page.getByLabel(label, { exact: true }).click();
+    await page.getByRole("option", { name: choice }).click();
+    await expect(page.getByLabel(label, { exact: true })).toHaveText(choice);
+  }
+  if (process.env.HM_SHOT) await page.screenshot({ path: process.env.HM_SHOT });
+  await page.getByRole("dialog").getByRole("button", { name: /close/i }).click();
+  await expect(page.getByLabel("Links", { exact: true })).toHaveCount(0);
+  await printAndOpen(url);
+  await expect.poll(opened, { timeout: 5_000 }).toEqual([`browse ${url}`]);
+  await expect(page.locator(".react-flow__node-browser")).toHaveCount(0);
+  await printAndOpen("README.md:80");
+  await expect.poll(opened, { timeout: 5_000 }).toEqual([`open ${path.join(repo, "README.md")}`]);
+  await printAndOpen("deploy.sh");
+  await expect(tab("deploy.sh")).toHaveAttribute("aria-selected", "true", { timeout: 10_000 });
+  expect(await opened()).toEqual([]);
+});

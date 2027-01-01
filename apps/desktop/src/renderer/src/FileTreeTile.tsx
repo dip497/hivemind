@@ -24,6 +24,8 @@ import { toast } from "sonner";
 import { MenuItem } from "./components/ui/menu-item";
 import { TreeMenu } from "./code/tree-menu";
 import { useGitListFiles, useGitStatus } from "./queries";
+import { filesHere, openInApp, SHOW_IN_FOLDER } from "./file-access";
+import { useShown } from "./multiplayer/shown";
 import type { GitFileStatus } from "../../shared/ipc";
 
 interface Props {
@@ -286,6 +288,7 @@ function CtxMenu({
 }) {
   const abs = `${repoPath}/${item.path}`;
   const st = statusByPath.get(item.path);
+  const here = filesHere(repoPath, useShown().repo);
 
   async function copy(text: string, label: string) {
     try {
@@ -314,6 +317,8 @@ function CtxMenu({
           </span>
         )}
       </div>
+      {here && item.kind === "file" && <Item label="Open in default app" onClick={() => { ctx.close(); void openInApp(here, abs); }} />}
+      {here && <Item label={SHOW_IN_FOLDER} onClick={() => { ctx.close(); void here.showInFolder(abs); }} />}
       <Item label="Copy path" hint="abs" onClick={() => copy(abs, "absolute path")} />
       <Item label="Copy relative path" hint="rel" onClick={() => copy(item.path, "relative path")} />
       {item.kind === "file" && (

@@ -48,7 +48,7 @@ import { htmlFileUrl, isHtmlPath } from "./browser-open";
 import { actionKey, keyLabel } from "./shortcut";
 import { toast } from "sonner";
 import { blameGutter, setBlame } from "./code/blame-gutter";
-import { filesHere, readTab, writeTab } from "./file-access";
+import { filesHere, fullPath, openInApp, readTab, SHOW_IN_FOLDER, writeTab } from "./file-access";
 import { isOutside } from "../../shared/file-path";
 import { useShown } from "./multiplayer/shown";
 // Lazy: marked + DOMPurify (and, on demand, mermaid) load only when the user
@@ -845,14 +845,26 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
             embedded in the Workbench (which strips the standalone header).
             Sticky so it stays put when the tabs overflow-scroll. Its tooltip names the
             fit-to-screen key, which leaves from anywhere: Esc is the editor's while you type. */}
-        <button
-          onClick={() => setOverlay((v) => !v)}
-          className="nodrag ml-auto sticky right-0 shrink-0 px-2 grid place-items-center bg-[var(--color-bg2)] border-l border-[var(--color-line)] text-[var(--color-fg3)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg3)] transition-colors text-label leading-none"
-          aria-label="fullscreen editor"
-          title={`Fullscreen (${actionKey("fit-to-screen")} to leave)`}
-        >
-          ⤢
-        </button>
+        <div className="nodrag ml-auto sticky right-0 shrink-0 flex bg-[var(--color-bg2)] border-l border-[var(--color-line)]">
+          {here && active && (
+            <button
+              onClick={() => void openInApp(here, fullPath(repoPath, active))}
+              className="px-2 grid place-items-center text-[var(--color-fg3)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg3)] transition-colors [&_svg]:size-3"
+              aria-label="Open in default app"
+              title="Open in default app"
+            >
+              <ExternalLink aria-hidden />
+            </button>
+          )}
+          <button
+            onClick={() => setOverlay((v) => !v)}
+            className="px-2 grid place-items-center text-[var(--color-fg3)] hover:text-[var(--color-fg)] hover:bg-[var(--color-bg3)] transition-colors text-label leading-none"
+            aria-label="fullscreen editor"
+            title={`Fullscreen (${actionKey("fit-to-screen")} to leave)`}
+          >
+            ⤢
+          </button>
+        </div>
       </div>
 
       {/* Changed-on-disk banner: the file was edited externally while this tab
@@ -886,6 +898,12 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
           <div className="p-3 text-count text-[var(--color-err)] font-mono">
             <div className="font-semibold mb-1">Could not open this file</div>
             <div className="text-[var(--color-fg3)]">{activeMeta.error}</div>
+            {here && active && (
+              <div className="mt-3 flex gap-2 font-sans">
+                <Button variant="outline" size="xs" className="nodrag" onClick={() => void openInApp(here, fullPath(repoPath, active))}>Open in default app</Button>
+                <Button variant="outline" size="xs" className="nodrag" onClick={() => void here.showInFolder(fullPath(repoPath, active))}>{SHOW_IN_FOLDER}</Button>
+              </div>
+            )}
           </div>
         ) : activeMeta?.image ? (
           <div className="absolute inset-0 overflow-auto grid place-items-center p-4">

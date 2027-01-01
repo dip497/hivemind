@@ -3,13 +3,13 @@
  * printed, read, saved, followed and picked. The workspace API's `file.*` stays inside its repo, for
  * everyone it answers; these channels are `local`, so no browser tab, peer or view reaches them.
  */
-import { dialog, type WebContents } from "electron";
+import { dialog, shell, type WebContents } from "electron";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { FileContents, FoundFile } from "../shared/ipc.js";
-import { imageType, onAnotherComputer } from "../shared/file-path.js";
+import { imageType, isOpenedByApps, onAnotherComputer } from "../shared/file-path.js";
 import { handle, handleEffect, on } from "./app-ipc.js";
 import { dialogStart, rememberPick } from "./dialog-start.js";
 import { appWindowOf } from "./windows.js";
@@ -46,6 +46,18 @@ async function read(file: string): Promise<FileContents> {
   throw new Error("This is not a text file, so it cannot be shown here.");
 }
 
+async function openInApp(asked: string): Promise<"opened" | "shown"> {
+  // By what a link leads to: one named `notes.pdf` may point at a program.
+  const at = await fsp.realpath(asked);
+  const st = await fsp.stat(at);
+  // A Mac's programs, and some documents (Pages, Keynote), are folders with an extension.
+  const plainFolder = st.isDirectory() && !path.extname(at);
+  if (!plainFolder && !isOpenedByApps(at)) { shell.showItemInFolder(at); return "shown"; }
+  const failed = await shell.openPath(at);
+  if (failed) throw new Error(failed);
+  return "opened";
+}
+
 /** What each window follows: the files, and how to stop each. */
 const followed = new Map<WebContents, Map<string, () => void>>();
 
@@ -74,7 +86,8 @@ export function installFilesHere(): void {
     return Promise.all(asked.slice(0, 200).map((a) => (typeof a === "string" && a && !a.includes("\0") ? find(from, a) : null)));
   }, { local: true });
   handle("files-here:read", (_e, file: unknown) => read(absolute(file)), { local: true });
-  handleEffect("files-here:write", (file) => ({ target: typeof file === "string" ? file : undefined }), async (_e, file: unknown, text: unknown) => {
+  const onFile = (file: unknown) => ({ target: typeof file === "string" ? file : undefined });
+  handleEffect("files-here:write", onFile, async (_e, file: unknown, text: unknown) => {
     if (typeof text !== "string") throw new Error("no text to save");
     await fsp.writeFile(absolute(file), text, "utf8");
   }, { local: true });
@@ -85,6 +98,8 @@ export function installFilesHere(): void {
     mine?.get(at)?.();
     mine?.delete(at);
   }, { local: true });
+  handleEffect("files-here:open-in-app", onFile, (_e, file: unknown) => openInApp(absolute(file)), { local: true });
+  handleEffect("files-here:show-in-folder", onFile, (_e, file: unknown) => shell.showItemInFolder(absolute(file)), { local: true });
   handle("files-here:pick", async (e, folder: unknown) => {
     const win = appWindowOf(e.sender);
     if (!win) return null;

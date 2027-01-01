@@ -34,9 +34,17 @@ test("webUrlForInternalBrowser keeps http urls for the internal browser", () => 
   assert.equal(webUrlForInternalBrowser("ftp://example.com/file"), null);
 });
 
-test("a project's page opens in its Browser tile, a PDF in its own app, the rest and every outside file in the Code tile", () => {
+test("a project's page opens in its Browser tile, a document in its own app, the rest in the Code tile, outside the project too", () => {
   for (const [tab, where] of [
     ["docs/index.html", "browser"], ["spec.pdf", "app"], ["src/main.ts", "editor"], ["Makefile", "editor"], ["logo.png", "editor"],
-    ["/other/index.html", "editor"], ["/other/spec.pdf", "editor"],
-  ] as const) assert.equal(opensIn(tab), where, tab);
+    ["/other/index.html", "editor"], ["/other/spec.pdf", "app"], ["/other/QA-scope-8.7.9.xlsx", "app"], ["Plan.DOCX", "app"], ["demo.mov", "app"],
+    ["app.zip", "app"], ["data.csv", "editor"], ["server.key", "editor"], [".numbers", "editor"],
+  ] as const) assert.equal(opensIn(tab, "hivemind"), where, tab);
+});
+
+test("with files set to the default app, all an app may open goes there; a script or an unknown type stays in the Code tile", () => {
+  for (const [tab, where] of [
+    ["docs/index.html", "app"], ["src/main.ts", "app"], ["logo.png", "app"], ["/other/data.csv", "app"], ["spec.pdf", "app"],
+    ["run.command", "editor"], ["deploy.sh", "editor"], ["tool.py", "editor"], ["a.js", "editor"], ["Makefile", "editor"],
+  ] as const) assert.equal(opensIn(tab, "default-app"), where, tab);
 });
