@@ -357,6 +357,23 @@ export type BrowserPermissionEvent =
  *  "openExternal:mailto"…) and the person's answer for it, until the app quits: "ask" when none. */
 export interface SiteRight { right: string; answer: "allow" | "block" | "ask" }
 
+/** A path that exists on this computer, in full. */
+export interface FoundFile { path: string; kind: "file" | "folder" }
+/** A file's text, or the picture it is, as a `data:` address. */
+export type FileContents = { text: string; image?: undefined } | { image: string; text?: undefined };
+
+export interface FilesHere {
+  /** Each path as it is on this computer, from `folder` when it is relative (`~` is the home folder); null where there is nothing. */
+  find(folder: string, paths: string[]): Promise<(FoundFile | null)[]>;
+  /** Rejects with why when it is neither text nor a picture. */
+  read(path: string): Promise<FileContents>;
+  write(path: string, text: string): Promise<void>;
+  /** Calls `changed` after the file changes on disk, until the function returned is called. */
+  follow(path: string, changed: () => void): () => void;
+  /** The person picks a file, in the system's dialog; null when they call it off. */
+  pick(folder: string): Promise<string | null>;
+}
+
 export interface HiveIpc {
   // ── workspace layout (main owns it; see main/workspace-store-ipc.ts) ──
   /** The workspace's core layout blob (frames, tiles, membership, names, tabs), or null. */
@@ -795,6 +812,8 @@ export interface HiveIpc {
   fileRead(repoPath: string, relPath: string): Promise<string>;
   /** Write UTF-8 contents to a repo-relative file. Rejects path traversal. */
   fileWrite(repoPath: string, relPath: string, contents: string): Promise<void>;
+  /** Any file on this computer, for the Code tile. Absent in a browser tab. */
+  filesHere?: FilesHere;
   /** Open a path clicked in the terminal with the OS default app (xdg-open).
    *  Resolves relatives against `cwd`; must exist; refuses `.desktop` + remote. */
   openPathInApp?(cwd: string, target: string): Promise<{ ok: boolean; error?: string }>;

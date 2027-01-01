@@ -18,7 +18,7 @@ export type TerminalTileData = {
   given?: string;
   onRename?: (id: string, name: string) => void;
   onOpenInBrowser?: (url: string) => void;
-  onOpenInEditor?: (path: string) => void;
+  onOpenInEditor?: (path: string, at?: { line: number; col?: number }) => void;
   onClose?: () => void;
   pinned?: boolean;
   onTogglePin?: (id: string, rect: PinRect) => void;
@@ -62,7 +62,7 @@ export const terminalTile: TilePlugin<TerminalTileData> = {
       given: h.tileNames[t.id] ?? t.label,
       onRename: h.renameTile,
       onOpenInBrowser: (url: string) => h.openUrlInBrowser(t.id, url),
-      onOpenInEditor: (path: string) => h.openFileFromTile(t.id, path),
+      onOpenInEditor: (path, at) => h.openFileFromTile(t.id, path, at),
       onClose: s.onClose,
       ...s.pin,
       ...(t.sleeping ? { sleeping: true } : {}),

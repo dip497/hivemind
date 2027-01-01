@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   htmlFileUrl,
   isHtmlPath,
-  openTargetForTerminalLink,
+  opensIn,
   webUrlForInternalBrowser,
 } from "../../src/renderer/src/browser-open";
 
@@ -34,19 +34,9 @@ test("webUrlForInternalBrowser keeps http urls for the internal browser", () => 
   assert.equal(webUrlForInternalBrowser("ftp://example.com/file"), null);
 });
 
-test("openTargetForTerminalLink routes html→browser, source→in-app editor, http→browser", () => {
-  assert.deepEqual(
-    openTargetForTerminalLink("/home/me/site", "./index.html:12"),
-    { kind: "browser", url: "file:///home/me/site/index.html" },
-  );
-  // Source files now open in the in-app editor tile (resolved to an absolute path)
-  // rather than the OS app opener.
-  assert.deepEqual(
-    openTargetForTerminalLink("/home/me/site", "./src/main.ts:12:4"),
-    { kind: "editor", path: "/home/me/site/src/main.ts" },
-  );
-  assert.deepEqual(
-    openTargetForTerminalLink("/home/me/site", "https://example.com"),
-    { kind: "browser", url: "https://example.com" },
-  );
+test("a project's page opens in its Browser tile, a PDF in its own app, the rest and every outside file in the Code tile", () => {
+  for (const [tab, where] of [
+    ["docs/index.html", "browser"], ["spec.pdf", "app"], ["src/main.ts", "editor"], ["Makefile", "editor"], ["logo.png", "editor"],
+    ["/other/index.html", "editor"], ["/other/spec.pdf", "editor"],
+  ] as const) assert.equal(opensIn(tab), where, tab);
 });

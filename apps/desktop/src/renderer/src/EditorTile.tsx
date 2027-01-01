@@ -48,6 +48,9 @@ import { htmlFileUrl, isHtmlPath } from "./browser-open";
 import { actionKey, keyLabel } from "./shortcut";
 import { toast } from "sonner";
 import { blameGutter, setBlame } from "./code/blame-gutter";
+import { filesHere, readTab, writeTab } from "./file-access";
+import { isOutside } from "../../shared/file-path";
+import { useShown } from "./multiplayer/shown";
 // Lazy: marked + DOMPurify (and, on demand, mermaid) load only when the user
 // actually opens Preview — opening an editor tile pulls in zero markdown code.
 const MarkdownPreview = lazy(() =>
@@ -59,7 +62,7 @@ const isMarkdownPath = (p: string): boolean => /\.(md|markdown|mdown|mkd|mdx)$/i
 
 interface Props {
   repoPath: string;
-  /** Repo-relative paths of every open tab (Canvas owns this list). */
+  /** Every open tab (Canvas owns this list): a path in the repo, or the full path of a file outside it. */
   tabs: string[];
   /** Remove a tab from Canvas state. */
   onCloseTab: (path: string) => void;
@@ -224,8 +227,11 @@ interface TabState {
   /** Last-saved content (for dirty comparison + reset). */
   saved: string;
   loaded: boolean;
+  /** Why it could not be opened. */
   error: string | null;
   dirty: boolean;
+  /** The picture it is, as a `data:` address. */
+  image?: string;
   /** The file changed on disk while this tab had UNSAVED edits — set by the fs
    *  watcher so the UI can offer Reload / Keep mine instead of clobbering. */
   diskChanged?: boolean;
@@ -236,6 +242,10 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
   // "inherit", so the size set on the root below flows into the editor.
   const font = useTileFont(`editor:${repoPath}`, 13);
   const [active, setActive] = useState<string | null>(tabs[0] ?? null);
+  const { repo: shownRepo } = useShown();
+  const here = filesHere(repoPath, shownRepo);
+  // The tab whose text the editor holds: none while one loads, or when it could not be opened.
+  const inEditor = useRef<string | null>(null);
   // Per-tab metadata. Live document content lives in CodeMirror's state; we
   // keep saved snapshot + dirty/loaded flags here keyed by repo-relative path.
   const [meta, setMeta] = useState<Record<string, TabState>>({});
@@ -344,10 +354,10 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
   // cached buffer if the view hasn't mounted the tab yet.
   useEffect(() => {
     if (active && previewMode[active]) {
-      const txt = viewRef.current?.state.doc.toString() ?? buffers.current.get(active) ?? "";
-      setPreviewSource(txt);
+      const txt = inEditor.current === active ? viewRef.current?.state.doc.toString() : buffers.current.get(active);
+      setPreviewSource(txt ?? "");
     }
-  }, [active, previewMode]);
+  }, [active, previewMode, mounted]);
 
   const markDirty = useCallback((path: string, dirty: boolean) => {
     setMeta((m) => {
@@ -360,25 +370,23 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
   const save = useCallback(async () => {
     const path = active;
     const view = viewRef.current;
-    if (!path || !view) return;
+    if (!path || !view || inEditor.current !== path) return;
     const contents = view.state.doc.toString();
     setSaving(true);
     try {
-      await window.hive.fileWrite(repoPath, path, contents);
-      buffers.current.set(path, contents);
+      await writeTab(repoPath, path, contents, here);
       setMeta((m) => ({
         ...m,
-        [path]: { ...(m[path] ?? { loaded: true, error: null }), saved: contents, dirty: false, loaded: true, error: null },
+        // What was typed while it saved is still unsaved.
+        [path]: { saved: contents, dirty: (buffers.current.get(path) ?? contents) !== contents, loaded: true, error: null },
       }));
     } catch (e) {
-      setMeta((m) => ({
-        ...m,
-        [path]: { ...(m[path] ?? { saved: "", dirty: true, loaded: true }), error: (e as Error).message, dirty: true, loaded: true },
-      }));
+      // The text stays in the editor, unsaved.
+      toast.error(`Could not save ${path.split("/").pop()}`, { description: (e as Error).message });
     } finally {
       setSaving(false);
     }
-  }, [active, repoPath]);
+  }, [active, repoPath, here]);
 
   // Stable ref so the CM save keymap always calls the latest `save`.
   const saveRef = useRef(save);
@@ -403,7 +411,7 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
     const next: TabState = { saved: disk, loaded: true, error: null, dirty: false };
     metaRef.current = { ...metaRef.current, [path]: next };
     setMeta((m) => ({ ...m, [path]: next }));
-    if (path === activeRef.current && viewRef.current) {
+    if (path === inEditor.current && viewRef.current) {
       const view = viewRef.current;
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: disk } });
     }
@@ -415,10 +423,10 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
     const path = activeRef.current;
     if (!path) return;
     try {
-      const disk = await window.hive.fileRead(repoPath, path);
-      adoptDiskContent(path, disk);
+      const disk = await readTab(repoPath, path, here);
+      if (disk.text !== undefined) adoptDiskContent(path, disk.text);
     } catch { /* unreadable (deleted?) — leave the buffer as-is */ }
-  }, [repoPath, adoptDiskContent]);
+  }, [repoPath, here, adoptDiskContent]);
 
   // Dismiss the changed-on-disk banner, keeping the local edits.
   const keepMine = useCallback(() => {
@@ -426,6 +434,37 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
     if (!path) return;
     setMeta((m) => (m[path] ? { ...m, [path]: { ...m[path]!, diskChanged: false } } : m));
   }, []);
+
+  /** Bring a tab in line with its file on disk, which may have changed. */
+  const syncFromDisk = useCallback(async (tab: string) => {
+    const was = metaRef.current[tab];
+    // Not read yet, or not readable: opening the tab reads it.
+    if (!was?.loaded || was.error) return;
+    const disk = await readTab(repoPath, tab, here).catch(() => null);
+    if (!disk) return; // deleted / unreadable — leave as-is
+    if (disk.image !== undefined) {
+      setMeta((m) => (m[tab]?.image && m[tab]!.image !== disk.image ? { ...m, [tab]: { ...m[tab]!, image: disk.image } } : m));
+      return;
+    }
+    const saved = metaRef.current[tab]?.saved ?? "";
+    const live = (tab === inEditor.current ? viewRef.current?.state.doc.toString() : buffers.current.get(tab)) ?? saved;
+    if (disk.text === live) {
+      // The same edit on both sides (or our own save): nothing is unsaved.
+      if (live !== saved) setMeta((m) => (m[tab] ? { ...m, [tab]: { ...m[tab]!, saved: live, dirty: false, diskChanged: false } } : m));
+    } else if (live !== saved) {
+      // unsaved local edits + a different disk version → conflict, don't clobber
+      if (disk.text !== saved) setMeta((m) => (m[tab] ? { ...m, [tab]: { ...m[tab]!, diskChanged: true } } : m));
+    } else {
+      adoptDiskContent(tab, disk.text);
+    }
+  }, [repoPath, here, adoptDiskContent]);
+
+  // Files outside the repo are not in what it watches: each is followed while it is a tab.
+  const outside = JSON.stringify(here ? tabs.filter(isOutside) : []);
+  useEffect(() => {
+    const stops = (JSON.parse(outside) as string[]).map((tab) => here!.follow(tab, () => void syncFromDisk(tab)));
+    return () => { for (const stop of stops) stop(); };
+  }, [outside, here, syncFromDisk]);
 
   // ── filesystem watcher ──────────────────────────────────────────────────
   // Mirror on-disk changes into open tabs (e.g. an agent edits the file, or a
@@ -442,25 +481,7 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
       const abs = [...pending];
       pending.clear();
       for (const tab of tabsRef.current) {
-        if (!abs.some((p) => p === `${repoPath}/${tab}` || p.endsWith(`/${tab}`))) continue;
-        let disk: string;
-        try {
-          disk = await window.hive.fileRead(repoPath, tab);
-        } catch {
-          continue; // deleted / unreadable — leave as-is
-        }
-        const cur = metaRef.current[tab];
-        const saved = cur?.saved ?? "";
-        const live =
-          (tab === activeRef.current ? viewRef.current?.state.doc.toString() : buffers.current.get(tab)) ??
-          saved;
-        if (disk === live) continue; // already in sync (incl. our own save)
-        if (live !== saved) {
-          // unsaved local edits + a different disk version → conflict, don't clobber
-          setMeta((m) => (m[tab] ? { ...m, [tab]: { ...m[tab]!, diskChanged: true } } : m));
-        } else {
-          adoptDiskContent(tab, disk);
-        }
+        if (abs.some((p) => p === `${repoPath}/${tab}` || p.endsWith(`/${tab}`))) await syncFromDisk(tab);
       }
     };
     const unsub = window.hive.onFsChanged(repoPath, ({ paths }) => {
@@ -472,7 +493,7 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
       if (timer) clearTimeout(timer);
       unsub();
     };
-  }, [repoPath, adoptDiskContent]);
+  }, [repoPath, syncFromDisk]);
 
   // Mount the EditorView once. Tab switches swap state via view.setState.
   useEffect(() => {
@@ -519,6 +540,7 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
     const path = active;
     if (!view || !path) return;
     let cancelled = false;
+    inEditor.current = null;
 
     const dirtyListener = EditorView.updateListener.of((u) => {
       if (!u.docChanged) return;
@@ -553,16 +575,22 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
       try {
         // Use the cached (possibly-edited) buffer when present; else read disk.
         const cached = buffers.current.get(path);
-        const [doc, lang] = await Promise.all([
-          cached != null ? Promise.resolve(cached) : window.hive.fileRead(repoPath, path),
+        const [file, lang] = await Promise.all([
+          cached != null ? Promise.resolve({ text: cached, image: undefined }) : readTab(repoPath, path, here),
           languageFor(path),
         ]);
         if (cancelled) return;
+        if (file.image !== undefined) {
+          setMeta((m) => ({ ...m, [path]: { saved: "", loaded: true, error: null, dirty: false, image: file.image } }));
+          return;
+        }
+        const doc = file.text;
         mountState(doc, lang);
+        inEditor.current = path;
         setMeta((m) => {
           const cur = m[path];
           // Preserve the saved snapshot/dirty flag for a tab we've seen before.
-          if (cur?.loaded) return m;
+          if (cur?.loaded && !cur.error) return m;
           return { ...m, [path]: { saved: doc, loaded: true, error: null, dirty: false } };
         });
       } catch (e) {
@@ -581,7 +609,7 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
 
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, repoPath]);
+  }, [active, repoPath, here]);
 
   // Apply / clear unifiedMergeView when diffMode flips for the active tab.
   // Fetches `HEAD:<path>` via the existing IPC (gitFileContents). Same buffer,
@@ -650,6 +678,7 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
   const activeHtml = active ? isHtmlPath(active) : false;
   const activeHtmlUrl = active ? htmlFileUrl(repoPath, active) : null;
   const activePreview = active ? !!previewMode[active] : false;
+  const inGit = (path: string) => !isOutside(path) && !meta[path]?.image;
 
   return (
     <div
@@ -683,7 +712,7 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
                   <ExternalLink />
                 </Button>
               )}
-              <Button
+              {inGit(active) && <Button
                 variant={activeDiff ? "secondary" : "outline"}
                 size="2xs"
                 onClick={() => setDiffMode((m) => ({ ...m, [active]: !m[active] }))}
@@ -692,7 +721,7 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
                 aria-label="toggle diff"
               >
                 ⇄ {activeDiff ? "diff" : "edit"}
-              </Button>
+              </Button>}
               </>
             )}
             <span className="text-chip text-[var(--color-fg3)]">{keyLabel("mod+s")} to save</span>
@@ -731,7 +760,9 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
                     : "bg-[var(--color-bg3)] text-[var(--color-fg2)] hover:text-[var(--color-fg)]"
                 }`}
               >
-                <span className="truncate font-mono">{name}</span>
+                <span className={`truncate font-mono ${isOutside(path) ? "shrink-0 max-w-[130px]" : ""}`}>{name}</span>
+                {/* Outside the project: the folder it is in, its full path in the tab's tooltip. */}
+                {isOutside(path) && <span className="truncate min-w-0 text-chip text-[var(--color-fg3)]" data-editor-outside>{path.split("/").slice(-2, -1)[0] || "/"}</span>}
                 {isActive && isMarkdownPath(path) && (
                   <Button
                     variant={previewMode[path] ? "default" : "ghost"}
@@ -759,7 +790,8 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
                     <ExternalLink />
                   </Button>
                 )}
-                {isActive && (
+                {/* Git's view of a file is the repo's: one outside it, or a picture, has none here. */}
+                {isActive && inGit(path) && (
                   <Button
                     variant={blameOn[path] ? "default" : "ghost"}
                     size="micro"
@@ -769,7 +801,7 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
                     aria-pressed={!!blameOn[path]}
                   >blame</Button>
                 )}
-                {isActive && onShowHistory && (
+                {isActive && inGit(path) && onShowHistory && (
                   <Button
                     variant="ghost"
                     size="micro"
@@ -778,7 +810,7 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
                     aria-label="show this file's history"
                   >history</Button>
                 )}
-                {isActive && (
+                {isActive && inGit(path) && (
                   <Button
                     variant={diffMode[path] ? "default" : "ghost"}
                     size="micro"
@@ -848,12 +880,16 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
       <div className="relative flex-1 min-h-0">
         {tabs.length === 0 ? (
           <div className="p-4 text-count text-[var(--color-fg3)]">
-            Open a file from the tree to start editing.
+            Open a file from the tree to start editing{here ? ", or any file on this computer with Open file" : ""}.
           </div>
         ) : activeMeta?.error ? (
           <div className="p-3 text-count text-[var(--color-err)] font-mono">
-            <div className="font-semibold mb-1">failed</div>
+            <div className="font-semibold mb-1">Could not open this file</div>
             <div className="text-[var(--color-fg3)]">{activeMeta.error}</div>
+          </div>
+        ) : activeMeta?.image ? (
+          <div className="absolute inset-0 overflow-auto grid place-items-center p-4">
+            <img src={activeMeta.image} alt={active?.split("/").pop() ?? ""} className="max-w-full max-h-full object-contain" />
           </div>
         ) : null}
         <div
@@ -861,7 +897,7 @@ export function EditorTile({ repoPath, tabs, onCloseTab, onClose, activeReq, onO
           className="absolute inset-0 h-full w-full"
           style={{
             visibility:
-              tabs.length > 0 && !activeMeta?.error && !(activeMarkdown && activePreview)
+              tabs.length > 0 && !activeMeta?.error && !activeMeta?.image && !(activeMarkdown && activePreview)
                 // inherit, not visible: an explicit `visible` shows through a hidden
                 // ancestor (an inactive window tab, a parked surface).
                 ? "inherit"

@@ -43,6 +43,8 @@ test.beforeAll(async () => {
     env: { ...process.env, HOME: path.join(dir, "home"), XDG_CONFIG_HOME: path.join(dir, "xdg"), SHELL: "/bin/sh" },
   });
   page = await app.firstWindow();
+  // On a person's own desktop, their mouse over the window is no part of the test.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setIgnoreMouseEvents(true));
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.waitForSelector(".react-flow", { timeout: 15_000 });
   frameA = await addFrame();
@@ -78,4 +80,16 @@ test("dropped back on its own frame, a tile stays where it is", async () => {
   await page.waitForTimeout(300);
   expect(await at()).toBe(before);
   await expect(group(frameB).locator("[data-layer-tile]")).toHaveCount(2);
+});
+
+test("a row that cannot be sorted there, a pinned one, still goes into the frame whose row it is dropped on", async () => {
+  const [pinned] = await group(frameB).locator("[data-layer-tile]").evaluateAll((els) => els.map((e) => e.getAttribute("data-layer-tile")!));
+  await panel().locator(`[data-layer-tile="${pinned}"]`).click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^Pin/ }).click();
+  const row = panel().locator(`[data-layers-pinned] [data-layer-tile="${pinned}"]`);
+  await expect(row).toHaveCount(1);
+  await row.dragTo(group(frameA).locator("[data-layer-tile]").first());
+  await expect.poll(() => inside(pinned!, frameA)).toBe(true);
+  await expect(panel().locator("[data-layers-drop]")).toHaveCount(0);
+  await expect(panel().locator("[data-layers-moved]")).toHaveText(/ moved to /);
 });

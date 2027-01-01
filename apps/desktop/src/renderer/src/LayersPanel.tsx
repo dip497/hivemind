@@ -220,15 +220,14 @@ interface RowActions {
   remove?: (id: string) => void;
   /** Rows drag onto a frame's group, which takes the tile in. */
   movable?: boolean;
+  /** A row is picked up. */
+  lift: (t: ModelTile) => void;
   /** Rows drag between other rows, which puts the tile there in the workspace's order. */
   sort?: {
-    start: (t: ModelTile) => void;
-    end: () => void;
     /** A dragged row is over this one, nearer the edge given: true when it may land there. */
     over: (id: string, edge: Edge) => boolean;
-    /** The dragged row left this one. */
-    leave: (id: string) => void;
-    drop: (id: string, target: string, edge: Edge) => void;
+    /** False when it may not land there. */
+    drop: (id: string, target: string, edge: Edge) => boolean;
     /** Alt+↑/↓: one place up or down among the rows beside it. */
     nudge: (id: string, by: -1 | 1) => void;
   };
@@ -246,6 +245,8 @@ const edgeOf = (e: ReactDragEvent<HTMLElement>): Edge => {
 };
 /** Where a row sorts as Alt+↑/↓ name it, for the menu. */
 const NUDGE_KEYS = IS_MAC ? ["⌥↑", "⌥↓"] : ["Alt+↑", "Alt+↓"];
+
+type DropAt = { row: string; edge: Edge; frame?: undefined } | { frame: string; row?: undefined; edge?: undefined };
 
 /** What a dragged tile row carries: its id, under a type of its own, so only a tile row is dropped on a frame. */
 const TILE_DRAG = "application/x-hivemind-tile";
@@ -291,24 +292,20 @@ const TileRow = memo(function TileRow({ t, depth, selected, actions, lines, star
         actions.hover(null);
         e.dataTransfer.setData(TILE_DRAG, t.id);
         e.dataTransfer.effectAllowed = "move";
-        sort?.start(t);
+        actions.lift(t);
       } : undefined}
-      onDragEnd={sort ? () => sort.end() : undefined}
-      // Over a row, a drop goes before or after it: the frame around it does not also take it in.
+      // Over a row, a drop goes before or after it; where it may not land, the frame around takes it in.
       onDragOver={sort ? (e) => {
-        if (!e.dataTransfer.types.includes(TILE_DRAG)) return;
+        if (!e.dataTransfer.types.includes(TILE_DRAG) || !sort.over(t.id, edgeOf(e))) return;
         e.stopPropagation();
-        if (!sort.over(t.id, edgeOf(e))) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
       } : undefined}
-      onDragLeave={sort ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) sort.leave(t.id); } : undefined}
       onDrop={sort ? (e) => {
         const id = e.dataTransfer.getData(TILE_DRAG);
-        if (!id) return;
+        if (!id || !sort.drop(id, t.id, edgeOf(e))) return;
         e.preventDefault();
         e.stopPropagation();
-        sort.drop(id, t.id, edgeOf(e));
       } : undefined}
       data-active={selected}
       data-picked={picked || undefined}
@@ -640,9 +637,22 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
   focusRef.current = onFocusTile;
   const closeRef = useRef(tileActions?.onClose);
   closeRef.current = tileActions?.onClose;
-  // A row dragged between two others: where it would land, marked by a line on that row.
-  const [dropAt, setDropAt] = useState<{ id: string; edge: Edge } | null>(null);
+  // Where the dragged row would land, and the one mark that says so: a line on the row it goes beside,
+  // or an outline around the frame that takes it in.
+  const [dropAt, setDropAt] = useState<DropAt | null>(null);
   const dragged = useRef<ModelTile | null>(null);
+  const aim = useCallback((to: DropAt | null) => {
+    setDropAt((at) => (at?.row === to?.row && at?.edge === to?.edge && at?.frame === to?.frame ? at : to));
+  }, []);
+  // The drag is over when it ends, or when the pointer moves again: none of its moves are heard during
+  // a drag, and a row that left the list mid-drag (dropped in another frame, closed) never says it ended.
+  useEffect(() => {
+    if (!dropAt) return;
+    const over = () => { dragged.current = null; setDropAt(null); };
+    window.addEventListener("dragend", over);
+    window.addEventListener("pointermove", over);
+    return () => { window.removeEventListener("dragend", over); window.removeEventListener("pointermove", over); };
+  }, [dropAt]);
   // Filled as rows are drawn: the rows listed beside each one, and the row it is drawn under.
   const besideOf = useRef(new Map<string, ModelTile[]>());
   const underOf = useRef(new Map<string, string | null>());
@@ -667,7 +677,9 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
       const beside = besideOf.current.get(id);
       const target = beside?.find((x) => x.id === id);
       // Only among rows drawn at the same level, and never out of a frame onto the bare canvas.
-      if (!target || (underOf.current.get(id) ?? null) !== (underOf.current.get(d.id) ?? null) || (!target.frameId && d.frameId)) return false;
+      if (!target || !besideOf.current.has(d.id) || (underOf.current.get(id) ?? null) !== (underOf.current.get(d.id) ?? null) || (!target.frameId && d.frameId)) return false;
+      // Several picked rows gather there, wherever the dragged one is.
+      if (pickedRef.current.has(d.id) && beside!.some((x) => x.id !== d.id && x.id !== id && pickedRef.current.has(x.id))) return true;
       // Already there: the row on that side of it is the one dragged.
       const i = beside!.indexOf(target);
       return beside![edge === "before" ? i - 1 : i + 1]?.id !== d.id;
@@ -718,28 +730,27 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
       remove: (id: string) => setClosing(pickedRef.current.has(id) ? inOrder(pickedRef.current) : [id]),
     } : {}),
     movable: !!frameActions?.onMoveTileIn,
+    lift: (t) => { dragged.current = t; },
     ...(frameActions?.onMoveTileNextTo ? {
       sort: {
-        start: (t) => { dragged.current = t; },
-        end: () => { dragged.current = null; setDropAt(null); },
         over: (id, edge) => {
           const ok = !!dragged.current && canLand(dragged.current, id, edge);
-          setDropAt((at) => (!ok ? (at ? null : at) : at?.id === id && at.edge === edge ? at : { id, edge }));
+          aim(ok ? { row: id, edge } : null);
           return ok;
         },
-        leave: (id) => setDropAt((at) => (at?.id === id ? null : at)),
         drop: (id, targetId, edge) => {
           const d = dragged.current;
-          dragged.current = null;
-          setDropAt(null);
           const beside = besideOf.current.get(targetId);
           const target = beside?.find((x) => x.id === targetId);
-          if (d?.id !== id || !target || !canLand(d, targetId, edge)) return;
+          if (d?.id !== id || !target || !canLand(d, targetId, edge)) return false;
+          dragged.current = null;
+          aim(null);
           // Picked rows listed beside it go with it, in their order; any picked elsewhere stay.
           const all = pickedRef.current.has(id) ? beside!.filter((x) => pickedRef.current.has(x.id) && x.id !== targetId) : [];
-          if (all.length < 2 || !all.some((x) => x.id === id)) return move(id, target, edge);
+          if (all.length < 2 || !all.some((x) => x.id === id)) { move(id, target, edge); return true; }
           for (const x of edge === "before" ? all : [...all].reverse()) moveRef.current?.(x.id, target.id, edge);
           setMoved(`${all.length} tiles moved ${edge === "before" ? "above" : "below"} ${target.name}`);
+          return true;
         },
         nudge: (id, by) => {
           const beside = besideOf.current.get(id) ?? [];
@@ -756,42 +767,41 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
       },
     } : {}),
   };
-  }, [!!tileActions, !!frameActions?.onMoveTileIn, !!frameActions?.onMoveTileNextTo, toggleGroup]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [!!tileActions, !!frameActions?.onMoveTileIn, !!frameActions?.onMoveTileNextTo, toggleGroup, aim]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The frame group a dragged tile row is over: it is marked, and takes the tile when dropped.
-  const [dropFrame, setDropFrame] = useState<string | null>(null);
-  // A drag let go anywhere else, or called off with Escape, marks nothing.
-  useEffect(() => {
-    if (!dropFrame) return;
-    const clear = () => setDropFrame(null);
-    window.addEventListener("dragend", clear);
-    return () => window.removeEventListener("dragend", clear);
-  }, [dropFrame]);
-  const dropInto = (gid: string) => frameActions?.onMoveTileIn ? {
-    onDragOver: (e: ReactDragEvent) => {
-      if (!e.dataTransfer.types.includes(TILE_DRAG)) return;
-      // The innermost group under the pointer: a worktree's, not the frame around it.
-      e.preventDefault();
-      e.stopPropagation();
-      e.dataTransfer.dropEffect = "move";
-      if (dropFrame !== gid) setDropFrame(gid);
-      setDropAt((at) => (at ? null : at));
-    },
-    onDragLeave: (e: ReactDragEvent) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropFrame((f) => (f === gid ? null : f));
-    },
-    onDrop: (e: ReactDragEvent) => {
-      const id = e.dataTransfer.getData(TILE_DRAG);
-      if (!id) return;
-      e.preventDefault();
-      e.stopPropagation();
-      setDropFrame(null);
-      // A picked row takes the other picked rows with it.
-      const ids = picked.has(id) ? inOrder(picked) : [id];
-      for (const x of ids) frameActions.onMoveTileIn!(gid, x);
-      if (ids.length > 1) setMoved(`${ids.length} tiles moved to ${frames.find((f) => f.id === gid)?.title ?? "the frame"}`);
-    },
-  } : {};
+  const dropInto = (gid: string) => {
+    const into = frameActions?.onMoveTileIn;
+    if (!into) return {};
+    // A picked row takes the other picked rows with it; one in this frame already stays where it is.
+    const comers = (id: string) => (picked.has(id) ? inOrder(picked) : [id]).filter((x) => tiles.some((t) => t.id === x && t.frameId !== gid));
+    return {
+      onDragOver: (e: ReactDragEvent) => {
+        if (!e.dataTransfer.types.includes(TILE_DRAG)) return;
+        // The innermost group under the pointer: a worktree's, not the frame around it.
+        e.stopPropagation();
+        if (!dragged.current || !comers(dragged.current.id).length) { aim(null); return; }
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        aim({ frame: gid });
+      },
+      onDragLeave: (e: ReactDragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) aim(null);
+      },
+      onDrop: (e: ReactDragEvent) => {
+        const id = e.dataTransfer.getData(TILE_DRAG);
+        if (!id) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dragged.current = null;
+        aim(null);
+        const ids = comers(id);
+        if (!ids.length) return;
+        for (const x of ids) into(gid, x);
+        const what = ids.length > 1 ? `${ids.length} tiles` : tiles.find((t) => t.id === ids[0])?.name ?? "Tile";
+        setMoved(`${what} moved to ${frames.find((f) => f.id === gid)?.title ?? "the frame"}`);
+      },
+    };
+  };
 
   // The rows in the order this render draws them (renderTile fills it): what Ctrl/⌘+1…9 count.
   const drawn = useRef<string[]>([]);
@@ -856,7 +866,7 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
     drawn.current.push(t.id);
     const sortable = canSort && !!beside;
     if (sortable) { besideOf.current.set(t.id, beside!); underOf.current.set(t.id, under); }
-    const dropEdge = dropAt?.id === t.id ? dropAt.edge : undefined;
+    const dropEdge = dropAt?.row === t.id ? dropAt.edge : undefined;
     const n = drawn.current.length;
     const key = numbered && n <= 9 ? n : undefined;
     if (renamingTile?.id === t.id) {
@@ -892,8 +902,8 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
     const agg = frameAgg(gid);
     const commitRename = () => { const t = renaming?.draft.trim(); if (t) frameActions?.onRename(gid, t); setRenaming(null); };
     return (
-      <div key={gid} className={`${depth === 0 ? "mt-1.5 first:mt-1" : ""} rounded-lg ${dropFrame === gid ? "bg-[var(--surface-3)] shadow-[inset_0_0_0_1px_var(--color-brand)]" : ""}`}
-        data-layers-drop={dropFrame === gid || undefined} {...dropInto(gid)}>
+      <div key={gid} className={`${depth === 0 ? "mt-1.5 first:mt-1" : ""} rounded-lg ${dropAt?.frame === gid ? "bg-[var(--surface-3)] shadow-[inset_0_0_0_1px_var(--color-brand)]" : ""}`}
+        data-layers-drop={dropAt?.frame === gid || undefined} {...dropInto(gid)}>
         <div data-layers-frame={gid} className="group/grp flex items-center gap-0.5 h-8 pr-2 mx-2 rounded-lg hover:bg-[var(--color-bg3)] transition-colors" style={{ paddingLeft: depth * 14 }}
           onContextMenu={frameActions ? (e) => { e.preventDefault(); setMenu({ frame, x: e.clientX, y: e.clientY }); } : undefined}>
           <Button variant="ghost" size="icon-2xs" onClick={() => toggleGroup(gid)} aria-label={isCollapsed ? "expand" : "collapse"}>
@@ -988,7 +998,10 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
 
   return (
     // A sheet set in from the window's edges, its corners round, as the Appearance panel is.
-    <aside className="hm-layers relative m-2 h-[calc(100%-1rem)] shrink-0 flex flex-row bg-[var(--color-bg2)] border border-[var(--color-line)] rounded-sheet shadow-[var(--hm-shadow-2)] overflow-hidden" style={{ width }} aria-label="Layers">
+    <aside className="hm-layers relative m-2 h-[calc(100%-1rem)] shrink-0 flex flex-row bg-[var(--color-bg2)] border border-[var(--color-line)] rounded-sheet shadow-[var(--hm-shadow-2)] overflow-hidden" style={{ width }} aria-label="Layers"
+      // What a row or a frame takes stops there: over anything else, and outside, it lands nowhere.
+      onDragOver={(e) => { if (e.dataTransfer.types.includes(TILE_DRAG)) aim(null); }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) aim(null); }}>
       {/* The rail picks what the panel shows; what opens elsewhere sits at its foot. */}
       <nav aria-label="Panel" className="w-11 shrink-0 flex flex-col items-center gap-1 py-2.5 border-r border-[var(--color-line)]">
         <RailButton label="Tiles" pane="tiles" active={pane} onPick={pickPane} icon={<LayoutList />} badge={needsYou} />

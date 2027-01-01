@@ -4,6 +4,7 @@ import { pageInputOf } from "../shared/page-input.js";
 import { installPluginSwitchIpc } from "./plugin-switch.js";
 import { installPackagesIpc } from "./packages-ipc.js";
 import { installThemesIpc } from "./themes-ipc.js";
+import { installFilesHere } from "./files-here.js";
 import { tileStatusOf } from "@hivemind/agent-host/tile-status";
 import { disabledPlugins, pluginOptions, stringOptions } from "@hivemind/core/plugin-settings";
 import { lookForGuests, toolPreferences } from "@hivemind/core/settings-schema";
@@ -1279,6 +1280,8 @@ const OPENABLE_EXT = new Set([
   ".dart", ".ex", ".exs", ".erl", ".clj", ".hs", ".ml", ".gradle", ".groovy", ".tf", ".proto", ".graphql",
   ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".avif", ".tiff", ".mp4", ".webm", ".mov", ".mp3", ".wav", ".ogg",
 ]);
+
+installFilesHere();
 
 // Open a file/dir clicked in the terminal with the OS default app (xdg-open via
 // shell.openPath). The file-link provider passes the raw matched token + the
