@@ -10,6 +10,8 @@ final class PhoneModel {
     let phone: Phone
     /// What the person sent that the agents' conversations do not have yet.
     let outbox: Outbox
+    /// The computer's look, which the app takes.
+    let look: ShownLook
     /// What Home says of each agent beyond the overview.
     private(set) var standing: [AgentRef: Standing] = [:]
     /// The newest snapshot the main thread took (§5.2).
@@ -28,6 +30,7 @@ final class PhoneModel {
         }
         overview = phone.overview()
         standing = Standing.of(phone)
+        look = ShownLook(phone: phone)
     }
 
     /// The app came to the foreground: the core dials every device at once (§3.2), and the app
@@ -53,6 +56,7 @@ final class PhoneModel {
         }
         let now = Standing.of(phone)
         if now != standing { standing = now }
+        look.follow(overview)
     }
 
     /// Runs one of the person's calls to a device; what goes wrong becomes the notice.

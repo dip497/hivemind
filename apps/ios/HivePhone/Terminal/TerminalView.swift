@@ -66,7 +66,7 @@ final class TerminalView: UIScrollView, UIScrollViewDelegate, UIKeyInput {
         accessibilityLabel = "Terminal"
         accessibilityIdentifier = "agent.terminal"
         restyle()
-        _ = registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: TerminalView, _: UITraitCollection) in
+        _ = registerForTraitChanges([UITraitUserInterfaceStyle.self, ComputerColoursTrait.self]) { (view: TerminalView, _: UITraitCollection) in
             view.restyle()
         }
     }
@@ -253,7 +253,7 @@ final class TerminalView: UIScrollView, UIScrollViewDelegate, UIKeyInput {
     }
 
     private func restyle() {
-        palette = TerminalPalette(dark: traitCollection.userInterfaceStyle == .dark)
+        palette = TerminalPalette(traitCollection)
         backgroundColor = UIColor(cgColor: palette.background)
         caret.backgroundColor = UIColor(cgColor: palette.foreground).withAlphaComponent(0.4)
         for (index, view) in shown {

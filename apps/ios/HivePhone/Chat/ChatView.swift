@@ -100,8 +100,8 @@ final class ChatView: UIView, UITableViewDelegate {
         newest = UIButton(configuration: look)
         super.init(frame: .zero)
 
-        backgroundColor = Tones.background
-        list.backgroundColor = Tones.background
+        backgroundColor = .clear
+        list.backgroundColor = .clear
         list.delegate = self
         list.separatorStyle = .none
         list.rowHeight = UITableView.automaticDimension

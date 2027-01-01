@@ -29,7 +29,7 @@ struct HomeScreen: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                 }
-                .background(Look.background)
+                .pageGround()
             }
             .navigationTitle("Home")
             .toolbar {

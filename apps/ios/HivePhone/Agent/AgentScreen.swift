@@ -27,6 +27,8 @@ struct AgentScreen: View {
     @State private var terminalOpen = false
     @State private var draft = Draft()
     @State private var awayForLong = false
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var composing: Composing? = nil
     @State private var showingDiff = false
     @State private var openedTool: ToolUse? = nil
@@ -84,7 +86,8 @@ struct AgentScreen: View {
             working
             composer
         }
-        .background(Look.background)
+        .background { if seesThrough { ChatGround(look: model.look) } else { Look.background.ignoresSafeArea() } }
+        .toolbarBackground(seesThrough ? .hidden : .automatic, for: .navigationBar)
         .navigationTitle(agent?.name ?? "Agent")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(terminalOpen)
@@ -307,6 +310,13 @@ struct AgentScreen: View {
                     .padding(.top, 6)
             }
         }
+    }
+
+    /// Its chat lets the computer's wallpaper through, as the computer's tools do.
+    private var seesThrough: Bool {
+        guard !terminalShown, !solid, contrast != .increased else { return false }
+        if case .none = model.look.paper { return false }
+        return model.look.look?.wallpaper.contentTint != nil
     }
 
     private var sendingActions: SendingActions {
