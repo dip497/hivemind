@@ -42,7 +42,7 @@ test("a printed path names another computer only when it leaves the project's ow
 
 test("a click hands an app what it shows, never what could run", () => {
   for (const file of ["/w/QA-8.7.9.xlsx", "/w/a.PDF", "/w/a.key", "/w/a.ts", "/w/a.png"]) assert.equal(isOpenedByApps(file), true, file);
-  for (const file of ["/w/Evil.app", "/w/a.command", "/w/a.sh", "/w/a.py", "/w/a.js", "/w/a.pdf.exe", "/w/a.xlsm", "/w/a.xlsb", "/w/a.accdb", "/w/a.RData", "/w/a.one", "/w/a.blend", "/w/a.dmg", "/w/a.desktop", "/w/a.webloc", "/w/a.terminal", "/w/run", "/w/.pdf"])
+  for (const file of ["/w/Evil.app", "/w/a.command", "/w/a.sh", "/w/a.py", "/w/a.js", "/w/a.pdf.exe", "/w/a.xlsm", "/w/a.xlsb", "/w/a.accdb", "/w/a.RData", "/w/a.one", "/w/a.blend", "/w/a.xlt", "/w/a.constructor", "/w/a.__proto__", "/w/a.toString", "/w/a.dmg", "/w/a.desktop", "/w/a.webloc", "/w/a.terminal", "/w/run", "/w/.pdf"])
     assert.equal(isOpenedByApps(file), false, file);
 });
 
