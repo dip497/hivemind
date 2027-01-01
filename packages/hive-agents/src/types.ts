@@ -346,6 +346,10 @@ export interface AgentHooks {
   arg?: string;
   /** Or written to this asset name instead. */
   file?: string;
+  /** The name this agent's terminal answers with when asked (XTVERSION), for an agent that picks its
+   *  behaviour by that name and its document sets the rest of it. Only while it runs with this
+   *  document: one started with its own `arg` keeps the terminal's own name. */
+  terminalName?: string;
   /** The document's syntax: JSON (the default), or a TOML inline table for a CLI whose
    *  configuration is TOML (`-c hooks={events}`). */
   format?: "json" | "toml";
@@ -497,6 +501,8 @@ export interface SpawnSpec {
   cols: number;
   rows: number;
   env?: Record<string, string>;
+  /** What its terminal says it is when asked, in place of the viewer's own name. */
+  terminalName?: string;
 }
 
 /** Spawn-time spec transforms a provider contributes. Each MUST no-op for specs

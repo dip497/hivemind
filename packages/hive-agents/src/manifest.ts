@@ -278,6 +278,8 @@ function validateLaunch(raw: unknown): AgentLaunch {
   return out;
 }
 
+/** Plain: it is typed into the agent's terminal as its answer. */
+export const TERMINAL_NAME_RE = /^[A-Za-z][\w.-]{0,31}$/;
 const HOOK_NAME_RE = /^[a-z][A-Za-z]{0,31}$/;
 const EVENT_RE = /^[A-Za-z][A-Za-z0-9_]{0,47}$/;
 
@@ -385,6 +387,10 @@ function validateHooks(raw: unknown): AgentHooks {
     req(typeof m.file === "string" && m.file.split("/").every((p) => ASSET_NAME_RE.test(p)) && m.file.split("/").length <= 2,
       "hooks.file must be a file name, at most one directory deep");
     out.file = m.file;
+  }
+  if (m.terminalName !== undefined) {
+    req(typeof m.terminalName === "string" && TERMINAL_NAME_RE.test(m.terminalName) && out.arg !== undefined, "hooks.terminalName must be a plain name, with arg");
+    out.terminalName = m.terminalName;
   }
   if (m.format !== undefined) { req(m.format === "json" || m.format === "toml", "hooks.format must be json or toml"); out.format = m.format; }
   if (m.stable !== undefined) { req(m.stable === true, "hooks.stable must be true"); out.stable = true; }
