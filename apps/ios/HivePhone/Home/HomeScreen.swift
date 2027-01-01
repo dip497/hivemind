@@ -16,6 +16,7 @@ struct HomeScreen: View {
     @State private var composing: Composing? = nil
     @State private var starting = false
     @State private var pairingAnother = false
+    @AppStorage("home.hideAsleep") private var hideAsleep = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -33,6 +34,12 @@ struct HomeScreen: View {
             .navigationTitle("Home")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
+                    Menu {
+                        Toggle("Hide asleep agents", isOn: $hideAsleep)
+                    } label: {
+                        Image(systemName: "line.3.horizontal.decrease")
+                    }
+                    .accessibilityLabel("View")
                     Button { starting = true } label: {
                         Image(systemName: "plus")
                     }
@@ -120,14 +127,22 @@ struct HomeScreen: View {
             .frame(maxWidth: .infinity)
             .padding(.top, 48)
         }
-        ForEach(AgentSection.of(model.overview.agents)) { section in
+        let asleep = hideAsleep ? model.overview.agents.filter { model.standing[$0.at]?.hideable == true } : []
+        if !asleep.isEmpty {
+            Button("\(asleep.count) asleep hidden") { hideAsleep = false }
+                .font(.footnote)
+                .foregroundStyle(Look.tertiary)
+                .frame(minHeight: 44)
+                .accessibilityHint("Shows them")
+        }
+        ForEach(AgentSection.of(model.overview.agents.filter { agent in !asleep.contains { $0.at == agent.at } })) { section in
             VStack(alignment: .leading, spacing: 0) {
                 GroupLabel(section.title)
                     .padding(.top, 12)
                     .padding(.bottom, 4)
                 ForEach(section.agents, id: \.at) { agent in
                     NavigationLink(value: agent.at) {
-                        AgentRow(agent: agent, now: now)
+                        AgentRow(agent: agent, now: now, standing: model.standing[agent.at] ?? Standing())
                             .padding(.vertical, 8)
                             .contentShape(Rectangle())
                     }

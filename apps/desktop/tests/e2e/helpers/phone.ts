@@ -57,7 +57,8 @@ export async function connectPage(page: Page, desktop: Page): Promise<void> {
  *  which its manifest names as its session file, and says `heard: <line>` on its screen. Given
  *  `/clear`, it begins another session, recorded for its tile in `$TALKER_TRACKS` as Claude Code's
  *  tracker hook records one, its file written from the next line on. Given `ask`, it asks which
- *  color, Red or Blue, a key choosing (Esc, its interrupt key, too); given `run`, to run a command, `y` or `n`. What the desktop's environment
+ *  color, Red or Blue, a key choosing (Esc, its interrupt key, too); given `run`, to run a command, `y` or `n`.
+ *  Given `tools`, it uses three, one after another, before it replies. What the desktop's environment
  *  needs to run it. */
 export function talkerAgent(root: string): Record<string, string> {
   const bin = path.join(root, "bin");
@@ -69,7 +70,7 @@ export function talkerAgent(root: string): Record<string, string> {
     "mkdir -p \"$HOME/talk\"",
     "f=\"$HOME/talk/$id.jsonl\"",
     "printf 'talker> '",
-    "n=0",
+    "n=0; u=0",
     "while read -r line; do",
     "  if [ \"$line\" = /clear ]; then",
     "    id=\"$id-2\"; f=\"$HOME/talk/$id.jsonl\"",
@@ -96,6 +97,11 @@ export function talkerAgent(root: string): Record<string, string> {
     "  fi",
     "  n=$((n+1)); at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)",
     "  printf '{\"type\":\"user\",\"uuid\":\"p%s\",\"timestamp\":\"%s\",\"message\":{\"role\":\"user\",\"content\":\"%s\"}}\\n' \"$n\" \"$at\" \"$line\" >> \"$f\"",
+    "  if [ \"$line\" = tools ]; then",
+    "    for use in '\"name\":\"Bash\",\"input\":{\"command\":\"make all\"}' '\"name\":\"Edit\",\"input\":{\"file_path\":\"Nav.tsx\"}' '\"name\":\"Bash\",\"input\":{\"command\":\"make test\"}'; do",
+    "      u=$((u+1)); printf '{\"type\":\"assistant\",\"uuid\":\"u%s\",\"timestamp\":\"%s\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"uu%s\",%s}]}}\\n' \"$u\" \"$at\" \"$u\" \"$use\" >> \"$f\"",
+    "    done",
+    "  fi",
     "  printf '{\"type\":\"assistant\",\"uuid\":\"a%s\",\"timestamp\":\"%s\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"You said %s\"}]}}\\n' \"$n\" \"$at\" \"$line\" >> \"$f\"",
     "  printf 'heard: %s\\n' \"$line\"",
     "done",

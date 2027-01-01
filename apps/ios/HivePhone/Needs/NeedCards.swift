@@ -183,60 +183,135 @@ struct AnswerButtons: View {
     }
 }
 
-/// Several questions, or one of several answers: each its options and a line of its own, the one or
-/// the other; one Send once each has an answer, each answer in its question's place.
+/// Several questions, or one of several answers, one question at a time, as the agent asks them:
+/// choosing the one option of a question goes on to the next, and a line of one's own answers it
+/// instead. After the last, every answer to check, each tapped to change it, and one Send.
 @MainActor
 struct QuestionsForm: View {
     let send: ([QuestionAnswer]) -> Void
     @State private var picks: QuestionPicks
+    /// The question shown, by its place; the count of them: the answers to check.
+    @State private var at = 0
 
     init(questions: [Question], send: @escaping ([QuestionAnswer]) -> Void) {
         self.send = send
         _picks = State(initialValue: QuestionPicks(questions))
     }
 
+    private var count: Int { picks.questions.count }
+    private var several: Bool { count > 1 }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ForEach(picks.questions.indices, id: \.self) { i in
-                let question = picks.questions[i]
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(question.question)
-                        .font(.callout)
-                        .foregroundStyle(Look.text)
-                    if question.many {
-                        Text("Choose any")
-                            .font(.footnote)
-                            .foregroundStyle(Look.tertiary)
+        VStack(alignment: .leading, spacing: 14) {
+            if several { steps }
+            if at < count {
+                question(at)
+            } else {
+                check
+            }
+        }
+    }
+
+    private var steps: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(0..<count, id: \.self) { i in
+                    Chip(label: picks.isAnswered(i) ? "✓ \(i + 1)" : "\(i + 1)", selected: at == i) { at = i }
+                        .accessibilityLabel("Question \(i + 1)\(picks.isAnswered(i) ? ", answered" : "")")
+                }
+                Chip(label: "Review", selected: at == count) { at = count }
+                    .disabled(!picks.answered)
+                    .opacity(picks.answered ? 1 : 0.4)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func question(_ i: Int) -> some View {
+        let question = picks.questions[i]
+        VStack(alignment: .leading, spacing: 8) {
+            Text(question.question)
+                .font(.callout)
+                .foregroundStyle(Look.text)
+            if question.many {
+                Text("Choose any")
+                    .font(.footnote)
+                    .foregroundStyle(Look.tertiary)
+            }
+            WrappingRow {
+                ForEach(question.options.indices, id: \.self) { n in
+                    let chosen = picks.isChosen(n, of: i)
+                    Button {
+                        if question.many || !chosen { picks.pick(n, of: i) }
+                        if several, !question.many { at = i + 1 }
+                    } label: {
+                        ChoiceLabel(option: question.options[n])
                     }
-                    WrappingRow {
-                        ForEach(question.options.indices, id: \.self) { n in
-                            let chosen = picks.isChosen(n, of: i)
-                            Button {
-                                picks.pick(n, of: i)
-                            } label: {
-                                ChoiceLabel(option: question.options[n])
-                            }
-                            .buttonStyle(.choicePill(chosen: chosen))
-                            .accessibilityAddTraits(chosen ? .isSelected : [])
-                            .accessibilityIdentifier("answer.choice.\(i).\(n)")
-                        }
-                    }
-                    TextField("Type something", text: $picks.own[i])
-                        .font(.subheadline)
-                        .submitLabel(.done)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 11)
-                        .background(Look.background, in: Capsule())
-                        .overlay { Capsule().strokeBorder(Look.outline, lineWidth: 1) }
-                        .accessibilityLabel("Your own answer to: \(question.question)")
-                        .accessibilityIdentifier("answer.own.\(i)")
+                    .buttonStyle(.choicePill(chosen: chosen))
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                    .accessibilityIdentifier("answer.choice.\(i).\(n)")
                 }
             }
-            Button("Send") { send(picks.answers) }
-                .buttonStyle(.filledPill)
-                .disabled(!picks.answered)
-                .accessibilityIdentifier("answer.send")
+            TextField("Type something", text: $picks.own[i])
+                .font(.subheadline)
+                .submitLabel(several ? .next : .done)
+                .onSubmit { if several, picks.isAnswered(i) { at = i + 1 } }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 11)
+                .background(Look.background, in: Capsule())
+                .overlay { Capsule().strokeBorder(Look.outline, lineWidth: 1) }
+                .accessibilityLabel("Your own answer to: \(question.question)")
+                .accessibilityIdentifier("answer.own.\(i)")
         }
+        HStack(spacing: 8) {
+            if i > 0 {
+                Button("Back") { at = i - 1 }
+                    .buttonStyle(.outlinedPill)
+            }
+            if several {
+                Button(i == count - 1 ? "Check answers" : "Next") { at = i + 1 }
+                    .buttonStyle(.filledPill)
+                    .disabled(!picks.isAnswered(i))
+                    .accessibilityIdentifier("answer.next")
+            } else {
+                sendButton
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var check: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(0..<count, id: \.self) { i in
+                Button { at = i } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(picks.questions[i].question)
+                            .font(.footnote)
+                            .foregroundStyle(Look.tertiary)
+                        Text(picks.isAnswered(i) ? picks.said(i) : "Not answered")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(picks.isAnswered(i) ? Look.text : Look.failed)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Changes this answer")
+            }
+        }
+        HStack(spacing: 8) {
+            Button("Back") { at = count - 1 }
+                .buttonStyle(.outlinedPill)
+            sendButton
+        }
+    }
+
+    private var sendButton: some View {
+        Button("Send") { send(picks.answers) }
+            .buttonStyle(.filledPill)
+            .disabled(!picks.answered)
+            .accessibilityIdentifier("answer.send")
     }
 }
 

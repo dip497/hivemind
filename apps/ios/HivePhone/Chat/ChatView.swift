@@ -8,6 +8,8 @@ struct ChatScreen: UIViewRepresentable {
     let shown: Bool
     /// What the agent waits on, as the chat's last row.
     let wait: ChatWait?
+    /// What may be done with a message not in the conversation yet.
+    let sendingActions: SendingActions
     /// A tool's row was tapped.
     let openTool: (ToolUse) -> Void
 
@@ -21,7 +23,9 @@ struct ChatScreen: UIViewRepresentable {
     func updateUIView(_ view: ChatView, context: Context) {
         view.isHidden = !shown
         view.openTool = openTool
-        view.showWait(wait)
+        view.sendingActions = sendingActions
+        // Read here, so that SwiftUI calls again when a message is added or goes.
+        view.show(sending: session.outbox.of(session.agent), wait: wait)
     }
 
     static func dismantleUIView(_ view: ChatView, coordinator: ()) {
@@ -31,11 +35,14 @@ struct ChatScreen: UIViewRepresentable {
     }
 }
 
-/// What one place in the chat shows: a row, the note of why the chat is told no more, or what the
-/// agent waits on.
+/// What one place in the chat shows.
 enum ChatItem {
+    case earlier(EarlierMessages, load: () -> Void)
     case row(ChatRow)
+    case tools(words: String, failed: Int, open: Bool)
+    case file(ReceivedFile, fetch: () -> Void, save: () -> Void)
     case note(String)
+    case sending(Outgoing, SendingActions)
     case wait(AnyView)
 }
 
@@ -45,18 +52,24 @@ struct ChatWait {
     let card: AnyView
 }
 
-/// What an agent and the person said to each other (design §5.4, P7): a list that only grows, a row
-/// per entry, read from the session's log, and what the agent waits on last. A table view keeps its
-/// rows' heights one by one, so a telling inserts the rows that are new and draws again the few that
-/// changed, measures only the rows in sight, and lays out nothing else again. It is drawn from the
+/// What an agent and the person said to each other (design §5.4, P7): a list laid out by
+/// `ChatLayout` from the session's log. A table view keeps its
+/// rows' heights one by one, so a telling inserts the places that are new and draws again the few
+/// that changed, measures only the rows in sight, and lays out nothing else again. It is drawn from the
 /// bottom up: rows fewer than a screenful sit at its bottom, and a view made shorter (the keyboard)
 /// loses room at its top, so what the person reads stays. It follows the newest row until the person
 /// scrolls up. SwiftUI draws each row (`ChatRowView`), and markdown's inline styles with it.
-final class ChatView: UIView, UITableViewDataSource, UITableViewDelegate {
+final class ChatView: UIView, UITableViewDelegate {
     /// Where the rows are read from.
     weak var session: ChatSession?
     /// A tool's row was tapped.
     var openTool: ((ToolUse) -> Void)?
+    var sendingActions: SendingActions? {
+        didSet {
+            guard (sendingActions?.sendNow == nil) != (oldValue?.sendNow == nil) else { return }
+            drawAgain(sending.map { .sending($0.id) })
+        }
+    }
 
     private static let reuse = "row"
     /// The room above the first row and under the last.
@@ -65,6 +78,14 @@ final class ChatView: UIView, UITableViewDataSource, UITableViewDelegate {
     private let newest: UIButton
     private let empty = UILabel()
     private var wait: ChatWait? = nil
+    private var sending: [Outgoing] = []
+    private var layout = ChatLayout()
+    /// Rows of the folds of tools the person opened.
+    private var opened: Set<String> = []
+    private lazy var source = UITableViewDiffableDataSource<Int, ChatPlace>(tableView: list) { [weak self] table, path, place in
+        self?.cell(table, path, place) ?? UITableViewCell()
+    }
+    private var applying = false
     private var following = true {
         didSet { newest.isHidden = following }
     }
@@ -81,7 +102,6 @@ final class ChatView: UIView, UITableViewDataSource, UITableViewDelegate {
 
         backgroundColor = Tones.background
         list.backgroundColor = Tones.background
-        list.dataSource = self
         list.delegate = self
         list.separatorStyle = .none
         list.rowHeight = UITableView.automaticDimension
@@ -89,10 +109,10 @@ final class ChatView: UIView, UITableViewDataSource, UITableViewDelegate {
         list.contentInsetAdjustmentBehavior = .never
         list.contentInset = UIEdgeInsets(top: Self.gap, left: 0, bottom: Self.gap, right: 0)
         list.register(UITableViewCell.self, forCellReuseIdentifier: Self.reuse)
-        list.contentSizeChanged = { [weak self] in self?.settle() }
+        list.contentSizeChanged = { [weak self] in self?.resized() }
         addSubview(list)
+        source.defaultRowAnimation = .none
 
-        empty.text = "Nothing said yet"
         empty.textColor = Tones.tertiary
         empty.font = .preferredFont(forTextStyle: .callout)
         empty.textAlignment = .center
@@ -129,6 +149,15 @@ final class ChatView: UIView, UITableViewDataSource, UITableViewDelegate {
         }
     }
 
+    /// A row grew or shrank by itself (a file came, a picture shows): what follows the newest stays there.
+    private func resized() {
+        settle()
+        guard following, !applying, !settling else { return }
+        settling = true
+        list.contentOffset.y = max(-list.contentInset.top, list.contentSize.height + list.contentInset.bottom - list.bounds.height)
+        settling = false
+    }
+
     /// Rows fewer than a screenful sit at its bottom, the room above them.
     private func settle() {
         guard !settling else { return }
@@ -137,124 +166,174 @@ final class ChatView: UIView, UITableViewDataSource, UITableViewDelegate {
         let top = max(Self.gap, list.bounds.height - list.contentSize.height - Self.gap)
         guard abs(list.contentInset.top - top) > 0.5 else { return }
         list.contentInset.top = top
-        if following {
+        if following || top > Self.gap {
             list.contentOffset.y = max(-top, list.contentSize.height + list.contentInset.bottom - list.bounds.height)
         }
     }
 
-    // MARK: What the session tells
+    // MARK: What is shown
 
-    /// Shows the log afresh: when the chat is attached, and when the conversation is told anew.
+    /// Shows the log afresh: when the chat is attached.
     func reload() {
-        list.reloadData()
-        // The list takes the new count now, so that the next telling's inserts start from it.
-        _ = list.numberOfRows(inSection: 0)
-        showEmpty()
-        if following { scrollToNewest(animated: false) }
+        apply(updated: [])
     }
 
-    /// One telling, as the log took it.
-    func apply(_ change: ChatLog.Change) {
-        if change.reset {
-            reload()
-            return
+    /// One telling, as the log took it: `updated`, the rows shown before that changed. `above`: what
+    /// came went in over what the person reads, which stays where it is.
+    func apply(updated: [String], above: Bool = false) {
+        guard let session else { return }
+        let before = layout
+        layout = ChatLayout(
+            rows: session.log.rows, earlier: session.hasEarlier, files: session.files.map(\.file),
+            ended: session.log.ended != nil, sending: sending.map(\.id), waiting: wait != nil, opened: opened)
+        var next = NSDiffableDataSourceSnapshot<Int, ChatPlace>()
+        next.appendSections([0])
+        next.appendItems(layout.places)
+        let shown = Set(source.snapshot().itemIdentifiers)
+        let changed = Set(updated)
+        let again = layout.places.filter { place in
+            guard shown.contains(place) else { return false }
+            switch place {
+            case .row(let id): return changed.contains(id)
+            case .tools(let id):
+                return layout.folds[id] != before.folds[id]
+                    || layout.folds[id]?.contains { changed.contains(session.log.rows[$0].id) } == true
+            default: return false
+            }
         }
-        if !change.updated.isEmpty {
-            list.reconfigureRows(at: Self.paths(change.updated))
-        }
-        if !change.appended.isEmpty {
-            list.insertRows(at: Self.paths(Array(change.appended)), with: .none)
-        }
+        next.reconfigureItems(again)
+        let anchor = above && !following ? topmost() : nil
+        applying = true
+        source.apply(next, animatingDifferences: false)
         showEmpty()
-        if following { scrollToNewest(animated: false) }
+        if following {
+            scrollToNewest(animated: false)
+        } else if let anchor {
+            hold(anchor)
+        }
+        applying = false
     }
 
-    /// The note of why the chat is told no more, after the last row.
-    func noteAdded() {
-        guard let log = session?.log else { return }
-        list.insertRows(at: [IndexPath(row: log.rows.count, section: 0)], with: .none)
-        showEmpty()
-        if following { scrollToNewest(animated: false) }
-    }
-
-    /// What the agent waits on, the last row; nil while it waits on nothing.
-    func showWait(_ wait: ChatWait?) {
-        let before = self.wait
+    /// What the person sent that the conversation does not have yet, and what the agent waits on.
+    func show(sending: [Outgoing], wait: ChatWait?) {
+        let waitChanged = self.wait?.waiting != wait?.waiting
+        let old = self.sending.map(\.id)
+        guard waitChanged || old != sending.map(\.id) else { return }
+        let added = sending.contains { !old.contains($0.id) }
+        let waited = self.wait != nil && wait != nil && waitChanged
+        self.sending = sending
         self.wait = wait
-        let last = list.numberOfRows(inSection: 0)
-        switch (before, wait) {
-        case (nil, nil):
-            return
-        case (nil, .some):
-            list.insertRows(at: [IndexPath(row: last, section: 0)], with: .none)
-        case (.some, nil):
-            list.deleteRows(at: [IndexPath(row: last - 1, section: 0)], with: .none)
-        case (.some(let old), .some(let new)):
-            guard old.waiting != new.waiting else { return }
-            list.reconfigureRows(at: [IndexPath(row: last - 1, section: 0)])
-        }
-        showEmpty()
-        if following { scrollToNewest(animated: false) }
+        if added { following = true }
+        apply(updated: [])
+        if waited { drawAgain([.wait]) }
     }
 
-    private static func paths(_ rows: [Int]) -> [IndexPath] {
-        rows.map { IndexPath(row: $0, section: 0) }
+    private func drawAgain(_ places: [ChatPlace]) {
+        var now = source.snapshot()
+        now.reconfigureItems(places.filter { now.indexOfItem($0) != nil })
+        source.apply(now, animatingDifferences: false)
+    }
+
+    /// The first place in sight but the one that asks for more, and how far down the screen it is.
+    private func topmost() -> (place: ChatPlace, y: CGFloat)? {
+        for path in (list.indexPathsForVisibleRows ?? []).sorted() {
+            guard let place = source.itemIdentifier(for: path), place != .earlier else { continue }
+            return (place, list.rectForRow(at: path).minY - list.contentOffset.y)
+        }
+        return nil
+    }
+
+    /// Scrolls so that `anchor` is where it was. Twice: the rows come into sight take their own
+    /// height once laid out.
+    private func hold(_ anchor: (place: ChatPlace, y: CGFloat)) {
+        for _ in 0..<2 {
+            list.layoutIfNeeded()
+            guard let path = source.indexPath(for: anchor.place) else { return }
+            list.contentOffset.y = list.rectForRow(at: path).minY - anchor.y
+        }
     }
 
     private func showEmpty() {
-        empty.isHidden = list.numberOfRows(inSection: 0) > 0
+        empty.text = session?.loaded == true ? "Nothing said yet" : "Loading chat…"
+        empty.isHidden = !layout.places.isEmpty
     }
 
     // MARK: The rows
 
-    /// The log's rows, the note once there is one, and the wait last: the wait is counted only from
-    /// when the list was told of it.
-    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        (session.map { $0.log.rows.count + ($0.log.ended == nil ? 0 : 1) } ?? 0) + (wait == nil ? 0 : 1)
-    }
-
-    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: Self.reuse, for: indexPath)
-        let item = item(at: indexPath.row)
-        if case .wait = item {
+    private func cell(_ table: UITableView, _ path: IndexPath, _ place: ChatPlace) -> UITableViewCell {
+        let cell = table.dequeueReusableCell(withIdentifier: Self.reuse, for: path)
+        let waits = place == .wait
+        if let item = item(at: place) {
             cell.contentConfiguration = UIHostingConfiguration { ChatRowView(item: item) }
-                .margins(.horizontal, 12)
-                .margins(.vertical, 6)
+                .margins(.horizontal, waits ? 12 : 14)
+                .margins(.vertical, waits ? 6 : 5)
         } else {
-            cell.contentConfiguration = UIHostingConfiguration { ChatRowView(item: item) }
-                .margins(.horizontal, 14)
-                .margins(.vertical, 5)
+            cell.contentConfiguration = nil
         }
         cell.backgroundColor = .clear
         cell.selectionStyle = .none
         return cell
     }
 
-    private func item(at index: Int) -> ChatItem {
-        let log = session?.log
-        let rows = log?.rows.count ?? 0
-        if index < rows, let log {
-            return .row(log.rows[index])
+    private func item(at place: ChatPlace) -> ChatItem? {
+        guard let session else { return nil }
+        switch place {
+        case .earlier:
+            return .earlier(session.earlier) { [weak session] in session?.loadEarlier() }
+        case .row(let id):
+            return session.log.row(id).map { .row($0) }
+        case .tools(let id):
+            guard let fold = layout.folds[id] else { return nil }
+            let rows = fold.map { session.log.rows[$0] }
+            let (words, failed) = ChatLayout.summary(rows)
+            return .tools(words: words, failed: failed, open: rows.contains { opened.contains($0.id) })
+        case .file(let id):
+            guard let file = session.files.first(where: { $0.file.id == id }) else { return nil }
+            return .file(file, fetch: { [weak session] in session?.fetch(file) }, save: { [weak self] in self?.save(file) })
+        case .note:
+            return session.log.ended.map { .note(ChatLog.words($0)) }
+        case .sending(let id):
+            guard let item = sending.first(where: { $0.id == id }), let sendingActions else { return nil }
+            return .sending(item, sendingActions)
+        case .wait:
+            return wait.map { .wait($0.card) }
         }
-        if index == rows, let ended = log?.ended {
-            return .note(ChatLog.words(ended))
-        }
-        if let wait {
-            return .wait(wait.card)
-        }
-        return .note("")
     }
 
-    /// A tool's row opens the use on its own screen.
+    /// A tool's row opens the use on its own screen; a fold opens to its rows.
     func tableView(_ tableView: UITableView, willSelectRowAt indexPath: IndexPath) -> IndexPath? {
-        if case .row(let row) = item(at: indexPath.row), row.tool != nil { return indexPath }
-        return nil
+        switch source.itemIdentifier(for: indexPath) {
+        case .tools: return indexPath
+        case .row(let id): return session?.log.row(id)?.tool == nil ? nil : indexPath
+        default: return nil
+        }
     }
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: false)
-        guard case .row(let row) = item(at: indexPath.row), let use = row.tool else { return }
-        openTool?(use)
+        guard let session, let place = source.itemIdentifier(for: indexPath) else { return }
+        switch place {
+        case .row(let id):
+            if let use = session.log.row(id)?.tool { openTool?(use) }
+        case .tools(let id):
+            let rows = (layout.folds[id] ?? []).map { session.log.rows[$0].id }
+            if opened.isDisjoint(with: rows) { opened.insert(id) } else { opened.subtract(rows) }
+            // What was tapped stays under the finger.
+            following = false
+            apply(updated: [id])
+            list.layoutIfNeeded()
+            following = atNewest
+        default: break
+        }
+    }
+
+    /// The system's share sheet, where Save to Files is.
+    private func save(_ file: ReceivedFile) {
+        guard let url = try? file.written(), var top = window?.rootViewController else { return }
+        while let over = top.presentedViewController { top = over }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = self
+        top.present(sheet, animated: true)
     }
 
     // MARK: Following the newest row

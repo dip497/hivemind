@@ -64,6 +64,14 @@ struct TerminalLines {
         return [written, shown].compactMap { $0 }.max()
     }
 
+    /// The cell of the session's screen, from 1, at column `column` of the line `offset` lines below
+    /// the oldest held: nil in the scrollback, or beside the screen.
+    func cell(column: Int, offset: Int) -> (col: UInt16, row: UInt16)? {
+        let row = offset - (count - rows)
+        guard row >= 0, row < rows, offset < count, column >= 0, column < cols else { return nil }
+        return (UInt16(column + 1), UInt16(row + 1))
+    }
+
     /// Takes one update: the lines it carries replace theirs, and every other line keeps what it said.
     mutating func apply(_ update: ScreenUpdate) -> TerminalChanges {
         var changes = TerminalChanges()

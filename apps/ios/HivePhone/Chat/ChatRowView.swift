@@ -11,6 +11,14 @@ struct ChatRowView: View {
         switch item {
         case .row(let row):
             said(row.said)
+        case .earlier(let earlier, let load):
+            EarlierRow(earlier: earlier, load: load)
+        case .tools(let words, let failed, let open):
+            ToolsRow(words: words, failed: failed, open: open)
+        case .file(let file, let fetch, let save):
+            FileRow(file: file, fetch: fetch, save: save)
+        case .sending(let item, let actions):
+            SendingRow(item: item, actions: actions)
         case .wait(let card):
             card
         case .note(let why):
@@ -37,7 +45,7 @@ struct ChatRowView: View {
             MarkdownView(pieces: pieces)
                 .foregroundStyle(Look.text)
         case .tool(let tool, let result):
-            ToolRow(name: tool.name, about: tool.about, failed: result?.error ?? false)
+            ToolRow(name: ChatLayout.verb(tool.name), about: tool.about, failed: result?.error ?? false)
         case .result(let result):
             ToolRow(name: "Output", about: result.text, failed: result.error)
         }

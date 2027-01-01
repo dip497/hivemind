@@ -8,6 +8,10 @@ import Observation
 @Observable
 final class PhoneModel {
     let phone: Phone
+    /// What the person sent that the agents' conversations do not have yet.
+    let outbox: Outbox
+    /// What Home says of each agent beyond the overview.
+    private(set) var standing: [AgentRef: Standing] = [:]
     /// The newest snapshot the main thread took (§5.2).
     private(set) var overview: Overview
     /// What the last call to a device that went wrong said, shown for a moment.
@@ -19,7 +23,11 @@ final class PhoneModel {
 
     init(phone: Phone) {
         self.phone = phone
+        outbox = Outbox { agent, text, photos in
+            try await phone.sendMessage(agent: agent, text: text, photos: photos)
+        }
         overview = phone.overview()
+        standing = Standing.of(phone)
     }
 
     /// The app came to the foreground: the core dials every device at once (§3.2), and the app
@@ -43,6 +51,8 @@ final class PhoneModel {
         if next.revision != overview.revision {
             overview = next
         }
+        let now = Standing.of(phone)
+        if now != standing { standing = now }
     }
 
     /// Runs one of the person's calls to a device; what goes wrong becomes the notice.

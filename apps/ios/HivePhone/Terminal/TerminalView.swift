@@ -58,6 +58,7 @@ final class TerminalView: UIScrollView, UIScrollViewDelegate, UIKeyInput {
         // Two fingers pinch; one scrolls.
         panGestureRecognizer.maximumNumberOfTouches = 1
         addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
         addSubview(content)
         caret.isUserInteractionEnabled = false
         content.addSubview(caret)
@@ -320,6 +321,17 @@ final class TerminalView: UIScrollView, UIScrollViewDelegate, UIKeyInput {
 
     func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {
         following = atNewest
+    }
+
+    /// A tap is a click, to a program that takes the mouse; else it brings the keyboard.
+    @objc private func tapped(_ tap: UITapGestureRecognizer) {
+        guard let session else { return }
+        let point = tap.location(in: content)
+        let cell = lines.cell(
+            column: Int((point.x / metrics.cellWidth).rounded(.down)),
+            offset: Int((point.y / metrics.lineHeight).rounded(.down)))
+        if let cell, session.click(col: cell.col, row: cell.row) { return }
+        if session.holder == nil, session.end == nil { _ = becomeFirstResponder() }
     }
 
     // MARK: Pinch to zoom
