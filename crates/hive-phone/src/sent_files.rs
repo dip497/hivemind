@@ -2,27 +2,17 @@
 //! fetched in pieces by its id. A fetch that stops part way goes on from where it stopped, on the
 //! next connection, since the computer's copy never changes.
 
-use std::{sync::Arc, time::Duration};
-
 use anyhow::{bail, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use iroh::endpoint::Connection;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tokio::task::JoinHandle;
 
-use crate::{
-    connections::Connections,
-    failure::{Failure, Lost},
-    workspace::{read_message, result_of, Workspace},
-};
+use crate::workspace::{read_message, result_of, Workspace};
 
 /// The largest file a phone takes: it holds it whole in memory until it is saved.
 pub const FILE_MAX: u64 = 32 * 1024 * 1024;
 const NAME_MAX: usize = 200;
-/// How long a fetch waits between tries once the connection went, and how many it makes.
-const AGAIN: Duration = Duration::from_secs(2);
-const TRIES: usize = 30;
 
 /// A file an agent sent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,85 +124,4 @@ pub async fn fetch(
         got(piece);
     }
     Ok(())
-}
-
-/// The files an agent sent, followed across the background, the foreground and the device's
-/// reconnects, until stopped, dropped, or the device refuses.
-pub struct Listing(JoinHandle<()>);
-
-impl Listing {
-    /// Follow the files the agent of `tile` in `workspace` on `device` sent: `listed` is called
-    /// with the whole list each time. Called in the runtime the connections run on.
-    pub fn start(
-        connections: &Connections,
-        device: &str,
-        workspace: &str,
-        tile: &str,
-        listed: Arc<dyn Fn(Vec<SentFile>) + Send + Sync>,
-    ) -> Self {
-        let connections = connections.clone();
-        let (device, workspace, tile) =
-            (device.to_string(), workspace.to_string(), tile.to_string());
-        Self(tokio::spawn(async move {
-            while let Ok(connection) = connections.kept_for(&device, &workspace).await {
-                let followed = follow(&connection, &workspace, &tile, |files| listed(files)).await;
-                if followed.err().as_ref().and_then(Lost::refusal).is_some() {
-                    return;
-                }
-                Connections::again(&connection).await;
-            }
-        }))
-    }
-
-    pub fn stop(&self) {
-        self.0.abort();
-    }
-}
-
-impl Drop for Listing {
-    fn drop(&mut self) {
-        self.stop();
-    }
-}
-
-/// Fetch the file `id` of `size` bytes whole from `device`, which holds `workspace`: `came` is told
-/// how much has come, and a connection that goes part way is made again and the fetch goes on.
-pub async fn fetch_whole(
-    connections: &Connections,
-    device: &str,
-    workspace: &str,
-    id: &str,
-    size: u64,
-    came: impl Fn(u64),
-) -> Result<Vec<u8>> {
-    let mut bytes: Vec<u8> = Vec::new();
-    let mut tried = 0;
-    loop {
-        let (failed, gone) = match connections.holding(device, workspace).await {
-            Ok(connection) => {
-                let from = bytes.len() as u64;
-                let fetched = fetch(&connection, workspace, id, size, from, |piece| {
-                    bytes.extend(piece);
-                    came(bytes.len() as u64);
-                })
-                .await;
-                match fetched {
-                    Ok(()) => return Ok(bytes),
-                    Err(e) => (e, connection.close_reason().is_some()),
-                }
-            }
-            Err(e) => {
-                let gone = matches!(
-                    e.downcast_ref::<Failure>(),
-                    Some(Failure::Unreachable(_)) | None
-                );
-                (e, gone)
-            }
-        };
-        tried += 1;
-        if !gone || tried == TRIES {
-            return Err(failed);
-        }
-        tokio::time::sleep(AGAIN).await;
-    }
 }

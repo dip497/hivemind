@@ -11,6 +11,7 @@ use std::{
 
 use hive_phone::{
     connections::Connections,
+    receiving,
     sent_files::{self, read_files, SentFile, FILE_MAX},
 };
 use serde_json::json;
@@ -158,7 +159,7 @@ async fn a_file_fetched_whole_comes_exactly_across_a_dropped_connection_and_noth
     connections.foreground();
     let came = Mutex::new(Vec::new());
     let size = bytes.len() as u64;
-    let fetched = sent_files::fetch_whole(&connections, &desk.id, WORKSPACE, ID, size, |so_far| {
+    let fetched = receiving::fetch_whole(&connections, &desk.id, WORKSPACE, ID, size, |so_far| {
         came.lock().unwrap().push(so_far);
         if so_far == 2048 {
             desk.drop_connections();

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use hive_phone::{connections::Connections, sent_files};
+use hive_phone::{connections::Connections, receiving, sent_files};
 use tokio::sync::watch;
 
 use crate::{on_runtime, phone::Phone, records::AgentRef, PhoneError, RUNTIME};
@@ -46,7 +46,7 @@ pub trait FileProgress: Send + Sync {
 /// The files an agent sent, followed until stopped.
 #[derive(uniffi::Object)]
 pub struct SentFiles {
-    listing: sent_files::Listing,
+    listing: receiving::Listing,
     connections: Connections,
     agent: AgentRef,
     stopped: watch::Sender<bool>,
@@ -69,7 +69,7 @@ impl SentFiles {
         let (connections, agent) = (self.connections.clone(), self.agent.clone());
         let mut stopped = self.stopped.subscribe();
         on_runtime(async move {
-            let fetched = sent_files::fetch_whole(
+            let fetched = receiving::fetch_whole(
                 &connections,
                 &agent.device,
                 &agent.workspace,
@@ -97,7 +97,7 @@ impl Phone {
         listener: Arc<dyn SentFilesListener>,
     ) -> Arc<SentFiles> {
         let _runtime = RUNTIME.enter();
-        let listing = sent_files::Listing::start(
+        let listing = receiving::Listing::start(
             &self.connections,
             &agent.device,
             &agent.workspace,
