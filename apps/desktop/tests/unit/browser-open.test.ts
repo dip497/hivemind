@@ -34,9 +34,10 @@ test("webUrlForInternalBrowser keeps http urls for the internal browser", () => 
   assert.equal(webUrlForInternalBrowser("ftp://example.com/file"), null);
 });
 
-test("a project's page opens in its Browser tile, a PDF in its own app, the rest and every outside file in the Code tile", () => {
+test("a project's page opens in its Browser tile, a document in its own app, the rest in the Code tile, outside the project too", () => {
   for (const [tab, where] of [
     ["docs/index.html", "browser"], ["spec.pdf", "app"], ["src/main.ts", "editor"], ["Makefile", "editor"], ["logo.png", "editor"],
-    ["/other/index.html", "editor"], ["/other/spec.pdf", "editor"],
+    ["/other/index.html", "editor"], ["/other/spec.pdf", "app"], ["/other/QA-scope-8.7.9.xlsx", "app"], ["Plan.DOCX", "app"], ["demo.mov", "app"],
+    ["app.zip", "app"], ["data.csv", "editor"], ["server.key", "editor"], [".numbers", "editor"],
   ] as const) assert.equal(opensIn(tab), where, tab);
 });

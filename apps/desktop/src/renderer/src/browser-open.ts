@@ -1,14 +1,5 @@
 import { withoutTrailingSlashes } from "@hivemind/core/remote-uri";
-import { isOutside } from "../../shared/file-path";
-
-/** What neither the Code tile nor a Browser tile shows. */
-const BINARY_EXTS = new Set([
-  "pdf",
-  "mp4","mp3","wav","ogg","webm","avi","mkv",
-  "zip","tar","gz","bz2","xz","rar","7z",
-  "exe","dmg","app","so","dylib","dll","wasm",
-  "bin","o","a","lib","pyc","class","jar",
-]);
+import { isForAnotherApp, isOutside } from "../../shared/file-path";
 
 export function isHtmlPath(path: string): boolean {
   return /\.(html|htm)$/i.test(stripLineSuffix(path));
@@ -28,12 +19,11 @@ export function htmlFileUrl(repoPath: string, relPath: string): string | null {
   return localPathToFileUrl(`${root}/${rel.replace(/^\.\/+/, "")}`);
 }
 
-/** Where a file opens: a page of the project in its Browser tile, one only another app shows in that
- *  app, anything else, and every file outside the project (`tab` is its full path), in the Code tile. */
+/** Where a file opens, `tab` being its full path when it is outside the project: a page of the project
+ *  in its Browser tile, what only another app shows in that app, anything else in the Code tile. */
 export function opensIn(tab: string): "browser" | "editor" | "app" {
-  if (isOutside(tab)) return "editor";
-  if (isHtmlPath(tab)) return "browser";
-  return BINARY_EXTS.has(tab.split(".").pop()?.toLowerCase() ?? "") ? "app" : "editor";
+  if (isForAnotherApp(tab)) return "app";
+  return isHtmlPath(tab) && !isOutside(tab) ? "browser" : "editor";
 }
 
 function stripLineSuffix(path: string): string {

@@ -1268,63 +1268,7 @@ handle(
   wrap(async (_e, id: string) => ({ root: await resolveRootForIssue(id) })),
 );
 
-// Files the terminal will hand to the OS opener — a VIEWABLE allowlist, not a
-// denylist, so executables / installers / shortcuts (.exe .desktop .lnk .msi
-// .app .sh-binaries …) are never launched: anything not listed is refused.
-const OPENABLE_EXT = new Set([
-  ".html", ".htm", ".md", ".markdown", ".txt", ".text", ".log", ".rtf", ".pdf", ".csv", ".tsv",
-  ".json", ".jsonc", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".env", ".xml", ".svg",
-  ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".py", ".rb", ".go", ".rs", ".java", ".kt", ".kts",
-  ".c", ".h", ".cc", ".cpp", ".hpp", ".hh", ".cs", ".php", ".swift", ".scala", ".sh", ".bash", ".zsh",
-  ".fish", ".sql", ".css", ".scss", ".sass", ".less", ".vue", ".svelte", ".astro", ".lua", ".pl", ".r",
-  ".dart", ".ex", ".exs", ".erl", ".clj", ".hs", ".ml", ".gradle", ".groovy", ".tf", ".proto", ".graphql",
-  ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".avif", ".tiff", ".mp4", ".webm", ".mov", ".mp3", ".wav", ".ogg",
-]);
-
 installFilesHere();
-
-// Open a file/dir clicked in the terminal with the OS default app (xdg-open via
-// shell.openPath). The file-link provider passes the raw matched token + the
-// tile's cwd. Hardened (automated security review): (1) CONFINE to the tile's
-// workspace via realpath — rejects absolute/`..`/symlink escapes; (2) ALLOWLIST
-// viewable extensions — never hands an executable/installer/shortcut to the OS
-// opener; (3) extensionless files (Makefile, LICENSE) only when NOT executable.
-handleEffect("openPathInApp", (repo, target) => ({ target: fileIn(repo, target) }), wrap(async (_e, repoPath: string, target: string) => {
-  if (!target) return { ok: false, error: "no target" };
-  let t = target.trim();
-  if (t.startsWith("file://")) {
-    try { t = decodeURIComponent(new URL(t).pathname); } catch { return { ok: false, error: "bad file uri" }; }
-  }
-  t = t.replace(/:\d+(?::\d+)?$/, "").replace(/[)\].,;:'"]+$/, ""); // drop :line:col + trailing punctuation
-  if (t.startsWith("~/")) t = path.join(os.homedir(), t.slice(2));
-  // A local opener can't reach an ssh:// workspace or a non-file URI; and we need
-  // a real workspace to confine against.
-  if (isRemote(repoPath) || /^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return { ok: false, error: "not a local path" };
-  if (!repoPath) return { ok: false, error: "no workspace to scope to" };
-  const resolved = path.resolve(repoPath, t);
-  const st = await fsp.stat(resolved).catch(() => null);
-  if (!st) return { ok: false, error: "not found" };
-  // (1) Confine to the workspace — realpath both sides so a symlink can't escape.
-  let realResolved: string, realRepo: string;
-  try {
-    realResolved = await fsp.realpath(resolved);
-    realRepo = await fsp.realpath(repoPath);
-  } catch { return { ok: false, error: "unresolvable" }; }
-  if (realResolved !== realRepo && !realResolved.startsWith(realRepo + path.sep)) {
-    return { ok: false, error: "outside workspace" };
-  }
-  // (2)/(3) Type gate (dirs open the file manager — no gate needed).
-  if (st.isFile()) {
-    const ext = path.extname(realResolved).toLowerCase();
-    if (ext) {
-      if (!OPENABLE_EXT.has(ext)) return { ok: false, error: `refused (${ext})` };
-    } else if (st.mode & 0o111) {
-      return { ok: false, error: "refused (executable)" };
-    }
-  }
-  const err = await shell.openPath(realResolved); // "" on success
-  return err ? { ok: false, error: err } : { ok: true };
-}), { local: true });
 
 // Diagnostics sink: append render-quality lines to userData/render-diag.log so a
 // blurry-text report becomes a readable trace (incl. over SSH). Best-effort and

@@ -39,6 +39,8 @@ function filesHereOver(port: IpcPort): FilesHere {
     read: (path) => port.invoke("files-here:read", path),
     write: (path, text) => port.invoke("files-here:write", path, text),
     pick: (folder) => port.invoke("files-here:pick", folder),
+    openInApp: (path) => port.invoke("files-here:open-in-app", path),
+    showInFolder: (path) => port.invoke("files-here:show-in-folder", path),
     follow: (path, changed) => {
       stop ??= port.on("files-here:changed", (at: string) => { for (const f of followers.get(at) ?? []) f(); });
       const mine = () => changed();
@@ -73,7 +75,6 @@ export function hiveOverIpc(port: IpcPort, workspace: WorkspaceClient): Omit<Hiv
     resolveIssueRoot: (id) => port.invoke("resolveIssueRoot", id),
 
     filesHere: local("files-here:read", filesHereOver(port)),
-    openPathInApp: local("openPathInApp", invoke("openPathInApp")),
 
     diagLog: (line) => port.invoke("diagLog", line),
 

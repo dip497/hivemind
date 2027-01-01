@@ -9,6 +9,7 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Added: documents open in your computer's default app. ⌘/Ctrl+click one in a terminal (Excel, Word, PowerPoint, PDF, Pages, Numbers, video, audio, design files), inside the project or not. For any other file use **Open in default app** in the Code tile or the file tree's right-click menu, which also has **Show in Finder** (**Show in folder** on Linux and Windows). Programs, installers, scripts and archives are never started: they are shown in their folder.
 - Added: the Code tile opens any file on your computer, not only the project's: **Open file** (⌘O / Ctrl+O), a path typed in **Go to file** (`~/notes.md`, `/etc/hosts`), or ⌘/Ctrl+click on a path in a terminal. It edits, saves and follows the file like any other tab, and shows pictures. Only the app on that computer can; the browser and phone pages and people you share with stay inside the project.
 - Fixed: ⌘/Ctrl+click in a terminal opens names without a folder (`README.md`), paths with spaces or brackets, `Update(src/a.ts)`, `file://` links and paths wrapped over two rows, goes to the line, and brings a file already open forward. A path that appeared on the row under a still pointer, as in Claude Code, was no link. What cannot be opened says why.
 - Fixed: saving in the Code tile while a file was still opening, or after one failed to open, could write the previous tab's text into it. A file that is not text is no longer opened as text, and a save that fails keeps your text on screen.

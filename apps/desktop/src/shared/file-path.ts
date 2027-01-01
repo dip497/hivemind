@@ -60,8 +60,36 @@ export function onAnotherComputer(folder: string, at: string): boolean {
 /** A tab's file is outside its repo: named by its full path. */
 export const isOutside = (tab: string): boolean => tab.startsWith("/") || /^[A-Za-z]:[\\/]/.test(tab);
 
+const types = (list: string) => new Set(list.trim().split(/\s+/));
+/** What neither the Code tile nor a Browser tile shows and another app does: a click on one opens it there. */
+const DOCUMENTS = types(`
+  pdf ps eps djvu epub mobi azw3 rtf rtfd doc docx dot dotx odt ott pages xls xlsx xlsb xlt xltx ods ots numbers
+  ppt pptx pps ppsx pot potx odp otp odg vsd vsdx one msg
+  mp4 m4v mov webm avi mkv wmv mpg mpeg 3gp mp3 m4a aac wav aif aiff flac ogg oga opus mid midi
+  heic heif tif tiff psd ai xd fig sketch indd afdesign afphoto raw cr2 cr3 nef arw dng stl fbx glb usdz dwg skp blend
+  ttf otf woff woff2 parquet sqlite sqlite3 db mdb accdb sav dta rdata kmz
+`);
+/** Files that hold no text and that no app should open for a click: packed, installed or run. */
+const PACKED = types("zip tar gz tgz bz2 xz rar 7z zst iso exe msi dmg pkg deb rpm apk app so dylib dll wasm bin o a lib pyc class jar xlsm xltm docm dotm pptm potm ppsm xlam");
+/** Text an app opens without running it: no script, whose own app on some system runs it. */
+const PLAIN = types(`
+  html htm md markdown txt text log csv tsv json jsonc yaml yml toml ini cfg conf xml svg tex bib srt vtt diff patch
+  key pub eml vcf ics obj gltf step stp dxf drawio excalidraw gpx kml
+  ts tsx jsx go rs java kt kts c h cc cpp hpp hh cs swift scala sql css scss sass less vue svelte astro dart ex erl clj hs ml proto graphql
+`);
+const extension = (path: string): string => /[^/\\]\.([^./\\]+)$/.exec(path)?.[1]?.toLowerCase() ?? "";
+
+/** The Code tile has nothing to show of it: a document of another app's, or no text at all. */
+export const isForAnotherApp = (path: string): boolean => DOCUMENTS.has(extension(path)) || PACKED.has(extension(path));
+/** Safe to hand to the system's default app: one that shows it. Never a program, an installer, a
+ *  script or an unknown type, which a click on a printed path could start. */
+export const isOpenedByApps = (path: string): boolean => {
+  const type = extension(path);
+  return DOCUMENTS.has(type) || PLAIN.has(type) || !!IMAGES[type];
+};
+
 const IMAGES: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", ico: "image/x-icon", avif: "image/avif",
 };
 /** The type of an image the Code tile shows as a picture; an SVG is text. */
-export const imageType = (path: string): string | undefined => IMAGES[/\.([^./\\]+)$/.exec(path)?.[1]?.toLowerCase() ?? ""];
+export const imageType = (path: string): string | undefined => IMAGES[extension(path)];

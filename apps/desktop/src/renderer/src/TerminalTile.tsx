@@ -36,7 +36,7 @@ import { acquireBoot, bootPosition, cancelBoot, isRestored, subscribeBoot } from
 import { whenTerminalMayBuild } from "./terminal-mount-queue";
 import { toPtyId } from "@hivemind/workspace-api/tile-id";
 import { htmlFileUrl, opensIn, webUrlForInternalBrowser } from "./browser-open";
-import { filesHere } from "./file-access";
+import { filesHere, openInApp } from "./file-access";
 import { readPath, tabPath } from "../../shared/file-path";
 import { isRemote } from "@hivemind/core/remote-uri";
 import type { FoundFile } from "../../shared/ipc";
@@ -244,8 +244,8 @@ export function TerminalTile({ tileId, cwd, cmd, args, session, label, name, giv
     const page = to === "browser" ? htmlFileUrl(folder, tab) : null;
     if (page && openInBrowserRef.current) { openInBrowserRef.current(page); return; }
     if (file?.kind === "folder" || to === "app") {
-      const done = await window.hive.openPathInApp?.(folder, file?.path ?? path);
-      if (!done?.ok) toast.error(`Could not open ${path}`, { description: done?.error ?? "Only the app on the computer that has it can open it." });
+      if (here && file) void openInApp(here, file.path);
+      else toast.error(`Could not open ${path}`, { description: "Only the app on the computer that has it can open it." });
       return;
     }
     openInEditorRef.current?.(isRemote(folder) ? tab : file?.path ?? tab, line ? { line, ...(col ? { col: col - 1 } : {}) } : undefined);
