@@ -82,6 +82,11 @@ test("an agent pictures a Browser tile out of view and asks to show it, and the 
     return r.right <= v.left || r.left >= v.right || r.bottom <= v.top || r.top >= v.bottom;
   });
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent("hivemind:focus-tile", { detail: id })), (await terminal.getAttribute("data-id"))!);
+  await page.waitForTimeout(600);
+  // On some screens an edge of the Browser tile still shows: on past it, from the gap between the two.
+  const gap = (await terminal.boundingBox())!;
+  await page.mouse.move(gap.x - 14, gap.y + gap.height / 2);
+  await page.mouse.wheel(120, 0);
   await expect.poll(outOfView, { message: "the terminal's place leaves the Browser tile out of view" }).toBe(true);
   await terminal.locator(".xterm-screen").click();
   await page.waitForTimeout(500);
