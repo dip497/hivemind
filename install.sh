@@ -204,11 +204,12 @@ runs_from() {
 }
 
 # Is the app open, from any build but the folder `$1` (none: any)? The terminal daemon it leaves
-# running is not the app: its agents run on through the upgrade.
+# running is not the app: its agents run on through the upgrade. Nor is an agent, whose own arguments
+# name the app (its hooks run it): only a process started from there counts.
 hivemind_running() {
   ps -e -o args= 2>/dev/null \
     | HIVEMIND_A="$APP_DIR/versions/" HIVEMIND_B="$APP_DIR/hivemind-extracted/" HIVEMIND_C="$APP_DIR/hivemind.app/" HIVEMIND_SKIP="${1:+$1/}" \
-      awk '(index($0, ENVIRON["HIVEMIND_A"]) || index($0, ENVIRON["HIVEMIND_B"]) || index($0, ENVIRON["HIVEMIND_C"])) && !/pty-daemon\.js/ && (ENVIRON["HIVEMIND_SKIP"] == "" || !index($0, ENVIRON["HIVEMIND_SKIP"])) { found = 1 } END { exit !found }'
+      awk '(index($0, ENVIRON["HIVEMIND_A"]) == 1 || index($0, ENVIRON["HIVEMIND_B"]) == 1 || index($0, ENVIRON["HIVEMIND_C"]) == 1) && !/pty-daemon/ && (ENVIRON["HIVEMIND_SKIP"] == "" || !index($0, ENVIRON["HIVEMIND_SKIP"])) { found = 1 } END { exit !found }'
 }
 
 # The downloaded AppImage, unpacked into versions/$TAG: a folder no running build uses, so nothing
@@ -261,7 +262,7 @@ write_launcher_mac() {
 # the app has quit: the Dock and ~/Applications keep one path. \`hivemind finish-update <pid>
 # [--open]\` waits for that app to quit first; the app runs it as it quits or restarts.
 app_open() {
-  ps -e -o args= 2>/dev/null | HIVEMIND_APP="$appdir/" awk 'index(\$0, ENVIRON["HIVEMIND_APP"]) && !/pty-daemon\.js/ { found = 1 } END { exit !found }'
+  ps -e -o args= 2>/dev/null | HIVEMIND_APP="$appdir/" awk 'index(\$0, ENVIRON["HIVEMIND_APP"]) == 1 && !/pty-daemon/ { found = 1 } END { exit !found }'
 }
 finish_update() {
   local tag next

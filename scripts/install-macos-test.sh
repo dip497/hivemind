@@ -115,6 +115,14 @@ kill "$window"; wait "$window" 2>/dev/null || true
 check "with only the daemon left, a start puts the new one in place" [ "$("$BIN_DIR/hivemind" /r)" = "hivemind v9.9.11 /r" ]
 kill "$daemon"; wait "$daemon" 2>/dev/null || true
 
+# ── an agent left running names the app in its own arguments (its hooks run it): not the app either ──
+(exec -a "claude --settings {\"command\":\"'$APP_DIR/hivemind.app/Contents/MacOS/hivemind' hook.js\"}" sleep 60) & agent=$!
+open_window
+install_release v9.9.11-1 > /dev/null
+kill "$window"; wait "$window" 2>/dev/null || true
+check "with only an agent left, a start puts the new one in place" [ "$("$BIN_DIR/hivemind" /r)" = "hivemind v9.9.11-1 /r" ]
+kill "$agent"; wait "$agent" 2>/dev/null || true
+
 # ── the app ended without finishing (killed): the next run of the installer does ──
 open_window
 install_release v9.9.12 > /dev/null
