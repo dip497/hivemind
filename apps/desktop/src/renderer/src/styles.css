@@ -224,6 +224,8 @@
 
   /* Behind a modal, a sheet, the minimap's off-screen area. */
   --color-scrim: oklch(0 0 0 / 0.55);
+  /* What shows past the last workspace when a swipe pulls on it: black, as past the last Space. */
+  --color-void: oklch(0 0 0);
   /* Selected text and the editor's current line, mixed from the text colour so a light theme gets them too. */
   --color-selection: color-mix(in oklab, var(--color-fg) 20%, transparent);
   --color-current-line: color-mix(in oklab, var(--color-fg) 2.5%, transparent);

@@ -7,7 +7,7 @@
  * instead of IPC). Either way, nothing here is mocked.
  */
 import { useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type {
   DiffPayload,
@@ -31,6 +31,10 @@ export function useProject(rootHint?: string | null) {
     // refetches automatically.
     queryKey: ["project", rootHint ?? null],
     queryFn: () => window.hive.resolveProject(rootHint ?? undefined),
+    // Switching workspace keeps this one on screen until the next resolves, then swaps in one
+    // step. Without it every switch tore the whole window down to "Opening the workspace" and
+    // built it again: slow, and nothing (the Layers panel's swipe included) answered meanwhile.
+    placeholderData: keepPreviousData,
   });
 }
 
