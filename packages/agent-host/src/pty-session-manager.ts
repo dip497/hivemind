@@ -67,7 +67,12 @@ export interface SpawnSpec {
   cols: number;
   rows: number;
   env?: Record<string, string>;
+  /** What its terminal says it is when asked, in place of the viewer's own name. */
+  terminalName?: string;
 }
+
+/** A terminal's answer to "what are you" (XTVERSION). */
+const NAME_REPLY = /\x1bP>\|[^\x1b]*\x1b\\/g;
 
 export type PtyFactory = (spec: SpawnSpec) => ManagedPty;
 
@@ -735,6 +740,7 @@ export class SessionManager {
     // A message, not keystrokes: hand it over the way a terminal hands over a paste, using
     // whether the app running here turned bracketed paste on.
     if (paste) data = pasteText(data, s.bracketed);
+    else if (s.spec.terminalName && data.startsWith("\x1bP>|")) data = data.replace(NAME_REPLY, `\x1bP>|${s.spec.terminalName}\x1b\\`);
     const own = client && s.sizes.get(client);
     if (own) {
       this.touch(s, client!, own);

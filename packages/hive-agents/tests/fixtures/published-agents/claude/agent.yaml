@@ -504,7 +504,11 @@ session:
         asks: { list: input.questions, question: question, options: options, label: label, description: description, many: multiSelect }
 hooks:
   arg: --settings
-  template: '{"hooks":{events}}'
+  # Scrolling, read from claude 2.1.358: in a terminal named xterm.js it applies a speed curve made
+  # for VS Code's, over the one line per step the app sends. Under another name it scrolls as it is
+  # told, once its own speed-up is off; with the speed-up on, a flick goes five times too far.
+  template: '{"wheelScrollAccelerationEnabled":false,"hooks":{events}}'
+  terminalName: Hivemind
   events:
     SessionStart:
     - hook: tracker

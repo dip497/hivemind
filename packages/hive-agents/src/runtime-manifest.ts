@@ -176,8 +176,11 @@ export function manifestRuntime(
 
       // The hooks document: an argument the agent reads inline, or a file it is pointed at.
       const doc = renderHookDocument(def, req, launchers);
-      if (doc && def.hooks?.arg) plan.argsBefore = [def.hooks.arg, doc];
-      else if (doc && def.hooks?.file && !def.home) {
+      const flag = def.hooks?.arg;
+      if (doc && flag) {
+        plan.argsBefore = [flag, doc];
+        if (def.hooks?.terminalName && !req.args.some((a) => a === flag || a.startsWith(`${flag}=`))) plan.terminalName = def.hooks.terminalName;
+      } else if (doc && def.hooks?.file && !def.home) {
         plan.files = { ...plan.files, [perTileName(def.hooks.file, req.tileId)]: doc };
       }
 
@@ -275,10 +278,13 @@ export function applyPlan(spec: SpawnSpec, plan: LaunchPlan, paths: RuntimePaths
   // Idempotent: a tile that already carries the flag keeps the one it has, so a user's own
   // command line always wins and a restore never doubles an argument.
   const after = safe.args && !args.includes(safe.args[0]!) ? safe.args : [];
+  // The name goes with this launch's document: one an earlier launch left does not stay.
+  const { terminalName: _, ...rest } = spec;
   return {
-    ...spec,
+    ...rest,
     args: before.length || after.length ? [...before, ...args, ...after] : args,
     env: safe.env ? { ...spec.env, ...safe.env } : spec.env,
+    ...(safe.terminalName ? { terminalName: safe.terminalName } : {}),
   };
 }
 

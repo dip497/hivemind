@@ -49,3 +49,18 @@ test("claude's whole hooks document survives plan validation on every platform, 
     expect(validatePlan({ argsBefore: ["--settings", doc] }).argsBefore).toEqual(["--settings", doc]);
   }
 });
+
+test("claude's terminal is named only beside the settings that go with the name: not when the tile brings its own", async () => {
+  const { manifestRuntime, transformsFor } = await import("../src/runtime-manifest.js");
+  const claude = defFromManifest(YAML.parse(authoredYaml(AUTHORED.find((a) => a.id === "claude")!)));
+  const paths = { private: "/ud/agents/claude", execPath: "/opt/hivemind/hivemind", tileSessionsDir: "/ud/tile-sessions", home: "/home/u", hooks: hookPathsFor(claude, ctx) };
+  const t = transformsFor(claude, manifestRuntime(claude, () => undefined)!, paths);
+  const spawn = (args: string[], more = {}) => t.transformSpecOnSpawn!({ cwd: "/w", cmd: "claude", args, cols: 80, rows: 24, ...more }, "t1");
+  const ours = spawn([]);
+  expect(JSON.parse(ours.args[ours.args.indexOf("--settings") + 1]!).wheelScrollAccelerationEnabled).toBe(false);
+  expect(ours.terminalName).toBe("Hivemind");
+  for (const own of [["--settings", "mine.json"], ["--settings=mine.json"]]) {
+    expect(spawn(own).terminalName).toBeUndefined();
+    expect(spawn(own, { terminalName: "Hivemind" }).terminalName).toBeUndefined();
+  }
+});

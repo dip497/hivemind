@@ -27,6 +27,7 @@
         "CLAUDE_CODE_FORCE_SESSION_PERSISTENCE": "1"
       },
       "settings": {
+        "wheelScrollAccelerationEnabled": false,
         "hooks": {
           "SessionStart": [
             {
@@ -239,6 +240,7 @@
         "CLAUDE_CODE_FORCE_SESSION_PERSISTENCE": "1"
       },
       "settings": {
+        "wheelScrollAccelerationEnabled": false,
         "hooks": {
           "SessionStart": [
             {
@@ -470,6 +472,7 @@
         "CLAUDE_CODE_FORCE_SESSION_PERSISTENCE": "1"
       },
       "settings": {
+        "wheelScrollAccelerationEnabled": false,
         "hooks": {
           "SessionStart": [
             {
@@ -681,6 +684,7 @@
         "CLAUDE_CODE_FORCE_SESSION_PERSISTENCE": "1"
       },
       "settings": {
+        "wheelScrollAccelerationEnabled": false,
         "hooks": {
           "SessionStart": [
             {
@@ -892,6 +896,7 @@
         "CLAUDE_CODE_FORCE_SESSION_PERSISTENCE": "1"
       },
       "settings": {
+        "wheelScrollAccelerationEnabled": false,
         "hooks": {
           "SessionStart": [
             {

@@ -234,6 +234,7 @@ A record or item a notice reads is not read by `said`. An agent with no `notices
 | `assets[]` | files written into the agent's private folder before it starts: `name`, `file` (beside the manifest), optional `hook` and `produces` |
 | `hooks.events` | which of the agent's own events run which hook, or `emit` one of Hivemind's events |
 | `hooks.template`, `entry`, `group`, `arg`, `file`, `format` | how the hook settings are written in the agent's own format (`json` or `toml`) |
+| `hooks.terminalName` | the name the agent's terminal gives when asked (XTVERSION), with `arg`. For an agent that behaves by that name. Not used for one started with its own `arg` |
 | `home` | a private home folder for an agent that reads its settings from one: `root`, `dir`, `mirror`, `env`, `own` |
 
 The events a hook can report: `session.started`, `session.ready`, `session.ended`,

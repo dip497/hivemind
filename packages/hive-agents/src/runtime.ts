@@ -13,6 +13,7 @@
  * function, a path outside its own directory, or a command to run would not have that
  * property — and would quietly make "everything is a plugin" untrue again.
  */
+import { TERMINAL_NAME_RE } from "./manifest.js";
 
 /** A hook script and the single argument it takes. Both are the daemon's to decide. */
 export interface HookScript {
@@ -81,6 +82,8 @@ export interface LaunchPlan {
   subcommand?: string;
   /** Merged over the environment. */
   env?: Readonly<Record<string, string>>;
+  /** What its terminal says it is when asked. */
+  terminalName?: string;
 }
 
 /**
@@ -122,6 +125,7 @@ export function validatePlan(plan: LaunchPlan): LaunchPlan {
     /^[A-Z][A-Z0-9_]{0,63}$/.test(k) && typeof v === "string" && !v.includes("\0")
     && !LOADER_VARS.has(k));
   if (env.length) out.env = Object.fromEntries(env);
+  if (plan.terminalName !== undefined && TERMINAL_NAME_RE.test(plan.terminalName)) out.terminalName = plan.terminalName;
   return out;
 }
 
