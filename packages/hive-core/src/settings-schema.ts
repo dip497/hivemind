@@ -488,7 +488,8 @@ export interface AgentsSettings {
   /** Agents that came from the plugin catalog, so their page can say where they are from. */
   fromCatalog: string[];
   /** When an agent or a program starts an agent: `stay` where the person is, the new tile marked
-   *  unread in Layers, or `go` to it. One the person starts is always gone to. */
+   *  unread in Layers, or `go` to it. One the person starts is always gone to. The same when an
+   *  agent asks to show a tile (`hive ctl focus`): `stay` offers it in a note. */
   whenAgentStartsAgent: WhenAgentStartsAgent;
 }
 export const WHEN_AGENT_STARTS_AGENT = ["stay", "go"] as const;

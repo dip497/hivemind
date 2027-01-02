@@ -104,10 +104,10 @@ export function useAgentRows(matches: (text: string) => boolean): { rows: Listed
         onCheckedChange={() => patchSettings("agents.autoInstall", !autoInstall)} />
     </div>
     <div className="plugins-group-setting" data-when-agent-starts-agent>
-      <label htmlFor="when-agent-starts-agent">When an agent starts another agent</label>
-      <span>· one you start is always shown</span>
+      <label htmlFor="when-agent-starts-agent">When an agent starts an agent or shows a tile</label>
+      <span>· what you open yourself is always shown</span>
       <Select value={whenAgentStartsAgent} onValueChange={(v) => patchSettings("agents.whenAgentStartsAgent", v)}>
-        <SelectTrigger id="when-agent-starts-agent" size="sm" aria-label="When an agent starts another agent"><SelectValue /></SelectTrigger>
+        <SelectTrigger id="when-agent-starts-agent" size="sm" aria-label="When an agent starts an agent or shows a tile"><SelectValue /></SelectTrigger>
         <SelectContent>
           <SelectItem value="stay">Stay where I am</SelectItem>
           <SelectItem value="go">Go to it</SelectItem>

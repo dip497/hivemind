@@ -133,7 +133,8 @@ hive ctl read <tileId> [--timeout 90s] [--poll]   # default wait 100 s; --poll: 
 hive ctl inbox [--wait 90s] [--tile id] # what other agents sent you, each once (--wait at most 10m)
 hive ctl stream <tileId> [--lines 40] [--timeout 30s]
                        [--snapshot] [--json]        # what it prints, live; --lines: the last N first
-hive ctl focus <tileId>
+hive ctl focus <tileId>                 # show the person a tile; from an agent, a note with Show,
+                                        # unless agents.whenAgentStartsAgent is go
 hive ctl tile look <tileId> [--out f.png] [--json]  # brought into view, waited for until it drew:
                                         # {tile, state, drew, console, png} (png: the picture's path)
 hive ctl close <tileId>                 # ends what runs in it; exit 5 if it is not open

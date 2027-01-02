@@ -210,7 +210,7 @@ export class PageStreams {
     // A page that closes takes its watch with it: what it still sends would reach a closed page.
     guest.once("destroyed", () => { if (this.watches.get(tileId) === w) void this.moved(tileId); });
     w.stop = () => {
-      told(false);
+      if (!this.drawing.has(tileId)) told(false);
       clearTimeout(waiting);
       if (!guest.isDestroyed()) {
         guest.debugger.off("message", onMessage);

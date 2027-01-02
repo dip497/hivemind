@@ -270,7 +270,9 @@ export interface ControlWork {
   pluginOpen(caller: string | undefined, plugin: unknown, frame: unknown): Promise<unknown>;
   pluginCall(plugin: unknown, command: unknown, args: unknown, tile: unknown): Promise<unknown>;
   pluginClose(instance: string, plugin: string | undefined): Promise<{ closed: string; plugin: string; kind: string }>;
-  focus(tile: string): Promise<unknown>;
+  /** Go to the tile for the person. Asked by the agent of `caller`, their setting says whether the
+   *  window goes to it or only offers to. */
+  focus(tile: string, caller?: string): Promise<unknown>;
   look(tile: string): Promise<TileLook>;
   rescan(what: "views" | "agents" | "widgets" | "tools"): Promise<unknown>;
   reloadSettings(): Promise<unknown>;
@@ -775,7 +777,7 @@ export function makeDispatch(deps: MethodDeps): Dispatcher {
     // One of a kind per frame: the tile there is brought forward, crashed or not, instead of another piling up.
     const open = tool.singleton ? place.ws.core.tiles.find((t) => t.kind === kind && place.ws.core.frameOf?.[t.id] === place.frame?.id) : undefined;
     if (open) {
-      await deps.callRenderer("tile.focus", { tileId: open.id }, RENDERER_TIMEOUT).catch(() => {});
+      await deps.callRenderer("tile.focus", { tileId: open.id, by: openedBy(at.caller) }, RENDERER_TIMEOUT).catch(() => {});
       return open.id;
     }
     if (!deps.spawnAllowed(rootOf(at.caller))) throw new ApiError("RATE_LIMITED", "spawn rate limit exceeded");
@@ -1158,9 +1160,9 @@ export function makeDispatch(deps: MethodDeps): Dispatcher {
       return await deps.callRenderer("plugin.call", { plugin, command, args: args ?? null, ...(tile ? { tile } : {}) }, PLUGIN_CALL_HOST_MS);
     },
     pluginClose: async (instance, plugin) => await deps.callRenderer("plugin.close", { instance, ...(plugin ? { plugin } : {}) }, RENDERER_TIMEOUT) as { closed: string; plugin: string; kind: string },
-    focus(tile) {
+    focus(tile, caller) {
       requireOpen(tile);
-      return deps.callRenderer("tile.focus", { tileId: tile }, RENDERER_TIMEOUT);
+      return deps.callRenderer("tile.focus", { tileId: tile, by: openedBy(caller) }, RENDERER_TIMEOUT);
     },
     // The window brings it into view and waits for it to draw; the picture is cropped to its box.
     async look(tile) {

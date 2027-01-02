@@ -87,7 +87,8 @@ agent-browser snapshot -i                  # again, once the page has changed
 agent-browser screenshot --annotate        # see it, with numbered refs
 ```
 
-Typing lands in the page even while the person types elsewhere in hivemind.
+Typing lands in the page even while the person types elsewhere in hivemind, and a
+screenshot or recording works wherever the person is looking: leave their canvas where it is.
 `download`, `upload`, `pdf`, `reload`, `vitals` and `dialog accept|dismiss` work on
 a tile's page. A page's `prompt()` always fails here.
 
