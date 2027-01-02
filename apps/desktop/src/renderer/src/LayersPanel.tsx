@@ -23,6 +23,7 @@ import { subscribeStatus, type TileStatusKind } from "./agent-status-bus";
 import { AgentIcon, agentById, useAgents } from "./agents";
 import { isOpenedUnread } from "./worker-tiles";
 import { FrameMenu, type FrameActions } from "./FrameMenu";
+import { WorkspaceStrip } from "./layers-swipe";
 import { getAnAgent, useReadyAgents } from "./agent-choice";
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
@@ -433,6 +434,8 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
   // How many of each Recents group show; "Show more" opens one group at a time.
   const [recentLimits, setRecentLimits] = useState<Record<string, number>>({});
   const cardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Two fingers sideways over the panel: the previous / next workspace (layers-swipe).
+  const openWorkspace = useCallback((repo: string) => window.dispatchEvent(new CustomEvent("hivemind:open-workspace", { detail: { repo } })), []);
 
   // Live status per tile, and when it last changed: seeded from main's ledger (it outlives a
   // reload), then each change. The bus replays every status on subscribe; that is no activity.
@@ -1011,7 +1014,9 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
         <RailButton label="Plugins" onPick={() => window.dispatchEvent(new CustomEvent("hivemind:open-settings", { detail: { page: "plugins" } }))} icon={<Blocks />} />
         <RailButton label="Settings" onPick={() => window.dispatchEvent(new CustomEvent("hivemind:open-settings", { detail: {} }))} icon={<Settings />} />
       </nav>
-      <div className="flex-1 min-w-0 flex flex-col">
+      {/* Two fingers sideways: the previous / next workspace, scrolled natively (layers-swipe). */}
+      <WorkspaceStrip workspaces={projects} here={layoutKey} open={openWorkspace}>
+      <div className="flex-1 min-w-0 flex flex-col" data-layers-column>
       {/* Whose it is (and every other workspace, in its menu) and its two quick tools, then the pane. */}
       <header className="flex items-center gap-1 pl-[14px] pr-2 h-12 shrink-0">
         <PanelMenu title={title} workspaces={projects} here={layoutKey} onHide={() => setHidden(true)} agents={agents} sleepActions={sleepActions}
@@ -1044,12 +1049,12 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
 
       {/* Pinned stays in reach while the list scrolls; many pins scroll on their own. */}
       {pane === "tiles" && view.pinned.length > 0 && (
-      <div className="shrink-0 max-h-[33%] overflow-y-auto overscroll-contain text-row" data-layers-pinned-pane>
+      <div className="shrink-0 max-h-[33%] overflow-y-auto overscroll-y-contain text-row" data-layers-pinned-pane>
         {section("pinned", "Pinned", view.pinned, { "data-layers-pinned": "" })}
       </div>
       )}
       {pane === "tiles" && (
-      <div className="flex-1 overflow-y-auto overscroll-contain pb-2 text-row" data-layers-pane="tiles">
+      <div className="flex-1 overflow-y-auto overscroll-y-contain pb-2 text-row" data-layers-pane="tiles">
         {tiles.length > 0 && nothing && (
           <div className="px-4 py-3 text-label text-[var(--color-fg3)]" data-layers-nothing>
             Nothing matches.{" "}
@@ -1172,7 +1177,7 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
         );
       })()}
       {pane === "recents" && (
-      <div className="flex-1 overflow-y-auto overscroll-contain pb-2 text-row" data-layers-pane="recents">
+      <div className="flex-1 overflow-y-auto overscroll-y-contain pb-2 text-row" data-layers-pane="recents">
         <div className={`flex h-7 items-center pl-5 pr-2 ${LABEL}`}>
           <span>Recents</span>
           <span className="ml-auto"><RecentsByMenu value={prefs.recentsBy} onChange={(v) => setPref("recentsBy", v)} /></span>
@@ -1217,7 +1222,7 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
       </div>
       )}
       {pane === "machines" && (
-      <div className="flex-1 overflow-y-auto overscroll-contain pb-2 text-row" data-layers-pane="machines">
+      <div className="flex-1 overflow-y-auto overscroll-y-contain pb-2 text-row" data-layers-pane="machines">
         <nav aria-label="Start" className="pb-2">
           <ActionRow primary icon={<Server size={ICON} />} label="New machine" data="machine" onClick={() => openMachines({ kind: "add" })} />
           <ActionRow icon={<Settings2 size={ICON} />} label="Manage machines…" data="manage-machines" onClick={() => openMachines({ kind: "manage" })} />
@@ -1231,6 +1236,7 @@ export const LayersPanel = memo(function LayersPanel({ frames, tiles, selectedTi
       </div>
       )}
       </div>
+      </WorkspaceStrip>
       {/* Right-edge resize grip. */}
       <div onPointerDown={startResize} className="absolute top-0 right-0 h-full w-1 cursor-col-resize hover:bg-[var(--color-brand)] active:bg-[var(--color-brand)] opacity-0 hover:opacity-60" title="Drag to resize" aria-hidden />
       {menu && frameActions && (
