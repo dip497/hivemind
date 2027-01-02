@@ -89,6 +89,8 @@ export interface Piece {
   session: string;
   /** Where what was said earlier ends, in the first piece: 0 or none when nothing was. */
   before?: number | null;
+  /** What the agent is writing now, in markdown, as far as it came; empty or none when nothing. */
+  writing?: string;
 }
 
 /** A page of what was said earlier, and where what was said before it ends. */

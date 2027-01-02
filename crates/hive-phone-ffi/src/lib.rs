@@ -30,7 +30,7 @@ pub use control::{
 };
 pub use conversation::{
     Conversation, ConversationEnded, ConversationListener, EarlierFrom, EarlierPage, Entry, Said,
-    Tool, ToolResult, UnfoldedTool,
+    Tool, ToolResult, UnfoldedTool, WritingListener,
 };
 pub use error::PhoneError;
 pub use home::{AgentMark, HomeChoices, HomeEntry, HomeShown, HomeTile, MarkShape};

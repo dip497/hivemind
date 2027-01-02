@@ -3,7 +3,7 @@
 //! across the background and the device's reconnects from as far as it was told; told anew when
 //! the agent begins another session.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use hive_phone::{
     connections::Connections,
@@ -116,13 +116,34 @@ impl From<Lost> for ConversationEnded {
     }
 }
 
-/// A listener, as the core tells a conversation's news.
-struct Listening(Arc<dyn ConversationListener>);
+/// What the agent is writing, as an app that shows it is told, from a thread of the core's.
+#[uniffi::export(with_foreign)]
+pub trait WritingListener: Send + Sync {
+    /// `Conversation.writing` changed while nothing was said. What is said tells for itself: then
+    /// it is to be read too.
+    fn changed(&self);
+}
+
+type WritingTold = Arc<Mutex<Option<Arc<dyn WritingListener>>>>;
+
+/// A listener, as the core tells a conversation's news, and the one told of what is being written.
+struct Listening(Arc<dyn ConversationListener>, WritingTold);
 
 impl Listener for Listening {
     fn said(&self, entries: Vec<conversation::Entry>, anew: bool) {
         let entries = entries.into_iter().filter_map(Entry::from_core).collect();
         self.0.said(entries, anew)
+    }
+
+    fn writing(&self) {
+        let told = self
+            .1
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        if let Some(told) = told {
+            told.changed();
+        }
     }
 
     fn ended(&self, why: Lost) {
@@ -172,6 +193,7 @@ impl From<conversation::Unfolded> for UnfoldedTool {
 #[derive(uniffi::Object)]
 pub struct Conversation {
     talking: Talking,
+    writing_told: WritingTold,
     connections: Connections,
     agent: AgentRef,
 }
@@ -181,6 +203,23 @@ impl Conversation {
     /// It is told no more.
     pub fn stop(&self) {
         self.talking.stop()
+    }
+
+    /// What the agent is writing now, in markdown, until it is said whole; none when nothing. To
+    /// read at each telling: what is said is no longer among it.
+    pub fn writing(&self) -> Option<String> {
+        Some(self.talking.writing()).filter(|text| !text.is_empty())
+    }
+
+    /// Tell `listener` too, from now, as what the agent is writing changes.
+    pub fn tell_writing(&self, listener: Arc<dyn WritingListener>) {
+        *self
+            .writing_told
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(listener.clone());
+        if !self.talking.writing().is_empty() {
+            listener.changed();
+        }
     }
 
     /// Where what was said before the first entry told of the session now ends; none when nothing
@@ -246,11 +285,13 @@ impl Phone {
         listener: Arc<dyn ConversationListener>,
     ) -> Arc<Conversation> {
         let _runtime = RUNTIME.enter();
-        let listening = Arc::new(Listening(listener));
+        let writing_told = WritingTold::default();
+        let listening = Arc::new(Listening(listener, writing_told.clone()));
         let (device, workspace, tile) = (&agent.device, &agent.workspace, &agent.tile);
         let talking = Talking::start(&self.connections, device, workspace, tile, listening);
         Arc::new(Conversation {
             talking,
+            writing_told,
             connections: self.connections.clone(),
             agent,
         })

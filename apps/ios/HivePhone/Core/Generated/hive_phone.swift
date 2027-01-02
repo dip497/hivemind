@@ -915,9 +915,20 @@ public protocol ConversationProtocol: AnyObject, Sendable {
     func stop() 
     
     /**
+     * Tell `listener` too, from now, as what the agent is writing changes.
+     */
+    func tellWriting(listener: WritingListener) 
+    
+    /**
      * The tool use `id`, whole.
      */
     func unfold(id: String) async throws  -> UnfoldedTool
+    
+    /**
+     * What the agent is writing now, in markdown, until it is said whole; none when nothing. To
+     * read at each telling: what is said is no longer among it.
+     */
+    func writing()  -> String?
     
 }
 /**
@@ -1020,6 +1031,18 @@ open func stop()  {try! rustCall() {
 }
     
     /**
+     * Tell `listener` too, from now, as what the agent is writing changes.
+     */
+open func tellWriting(listener: WritingListener)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_hive_phone_ffi_fn_method_conversation_tell_writing(
+            self.uniffiCloneHandle(),
+        FfiConverterTypeWritingListener_lower(listener),uniffiCallStatus
+    )
+}
+}
+    
+    /**
      * The tool use `id`, whole.
      */
 open func unfold(id: String)async throws  -> UnfoldedTool  {
@@ -1036,6 +1059,19 @@ open func unfold(id: String)async throws  -> UnfoldedTool  {
             liftFunc: FfiConverterTypeUnfoldedTool_lift,
             errorHandler: FfiConverterTypePhoneError_lift
         )
+}
+    
+    /**
+     * What the agent is writing now, in markdown, until it is said whole; none when nothing. To
+     * read at each telling: what is said is no longer among it.
+     */
+open func writing() -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_hive_phone_ffi_fn_method_conversation_writing(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+})
 }
     
 
@@ -4079,6 +4115,215 @@ public func FfiConverterTypeWatch_lift(_ handle: UInt64) throws -> Watch {
 #endif
 public func FfiConverterTypeWatch_lower(_ value: Watch) -> UInt64 {
     return FfiConverterTypeWatch.lower(value)
+}
+
+
+
+
+
+
+/**
+ * What the agent is writing, as an app that shows it is told, from a thread of the core's.
+ */
+public protocol WritingListener: AnyObject, Sendable {
+    
+    /**
+     * `Conversation.writing` changed while nothing was said. What is said tells for itself: then
+     * it is to be read too.
+     */
+    func changed() 
+    
+}
+/**
+ * What the agent is writing, as an app that shows it is told, from a thread of the core's.
+ */
+open class WritingListenerImpl: WritingListener, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_hive_phone_ffi_fn_clone_writinglistener(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_hive_phone_ffi_fn_free_writinglistener(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * `Conversation.writing` changed while nothing was said. What is said tells for itself: then
+     * it is to be read too.
+     */
+open func changed()  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_hive_phone_ffi_fn_method_writinglistener_changed(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceWritingListener {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceWritingListener = UniffiVTableCallbackInterfaceWritingListener(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeWritingListener.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface WritingListener: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeWritingListener.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface WritingListener: handle missing in uniffiClone")
+            }
+        },
+        changed: { (
+            uniffiHandle: UInt64,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeWritingListener.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.changed(
+                )
+            }
+
+            
+            let writeReturn = { () }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceWritingListener> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceWritingListener>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitWritingListener() {
+    uniffi_hive_phone_ffi_fn_init_callback_vtable_writinglistener(UniffiCallbackInterfaceWritingListener.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeWritingListener: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<WritingListener>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = WritingListener
+
+    public static func lift(_ handle: UInt64) throws -> WritingListener {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return WritingListenerImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: WritingListener) -> UInt64 {
+         if let rustImpl = value as? WritingListenerImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> WritingListener {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: WritingListener, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWritingListener_lift(_ handle: UInt64) throws -> WritingListener {
+    return try FfiConverterTypeWritingListener.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeWritingListener_lower(_ value: WritingListener) -> UInt64 {
+    return FfiConverterTypeWritingListener.lower(value)
 }
 
 
@@ -10964,13 +11209,22 @@ private let initializationResult: InitializationResult = {
     if (uniffi_hive_phone_ffi_checksum_method_conversation_stop() != 58626) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_hive_phone_ffi_checksum_method_conversation_tell_writing() != 22819) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_hive_phone_ffi_checksum_method_conversation_unfold() != 26553) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_conversation_writing() != 28744) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_conversationlistener_said() != 25321) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_conversationlistener_ended() != 20241) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_hive_phone_ffi_checksum_method_writinglistener_changed() != 16544) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_hive_phone_ffi_checksum_method_following_stop() != 34156) {
@@ -11145,6 +11399,7 @@ private let initializationResult: InitializationResult = {
     uniffiCallbackInitScreenListener()
     uniffiCallbackInitSentFilesListener()
     uniffiCallbackInitViewListener()
+    uniffiCallbackInitWritingListener()
     return InitializationResult.ok
 }()
 

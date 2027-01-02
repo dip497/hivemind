@@ -159,6 +159,9 @@ pub struct Desk {
     pub opens: Arc<Mutex<Vec<Value>>>,
     /// The session of the agent of its tile now, and what was said in it.
     pub session: watch::Sender<Session>,
+    /// What the agent is writing: the answer's `writing`, and each `agent.writing` and the ids
+    /// `agent.said` still names, from `write`, `say_written`.
+    pub writing: watch::Sender<Vec<(String, u64, String)>>,
     /// Where in the conversation the phone asked from each time, as it asked: the session, and
     /// how far into it.
     pub asked_from: Arc<Mutex<Vec<AskedFrom>>>,
@@ -193,6 +196,7 @@ struct Serving {
     opened: Arc<AtomicUsize>,
     opens: Arc<Mutex<Vec<Value>>>,
     session: watch::Sender<Session>,
+    writing: watch::Sender<Vec<(String, u64, String)>>,
     asked_from: Arc<Mutex<Vec<AskedFrom>>>,
     viewed: Arc<Mutex<Vec<Value>>>,
     sent_files: watch::Sender<Value>,
@@ -242,6 +246,7 @@ impl Desk {
                 id: SESSION.into(),
                 said: vec![],
             }),
+            writing: watch::Sender::new(vec![]),
             asked_from: Arc::default(),
             viewed: Arc::default(),
             sent_files: watch::Sender::new(json!([])),
@@ -263,6 +268,7 @@ impl Desk {
             opened: desk.opened.clone(),
             opens: desk.opens.clone(),
             session: desk.session.clone(),
+            writing: desk.writing.clone(),
             asked_from: desk.asked_from.clone(),
             viewed: desk.viewed.clone(),
             sent_files: desk.sent_files.clone(),
@@ -314,6 +320,27 @@ impl Desk {
     pub fn say(&self, cursor: u64, entry: Value) {
         self.session
             .send_modify(|now| now.said.push((cursor, entry)));
+    }
+
+    /// The agent writes the next piece of `message`.
+    pub fn write(&self, message: &str, text: &str) {
+        self.writing
+            .send_modify(|now| match now.iter_mut().find(|(id, ..)| id == message) {
+                Some((_, parts, whole)) => {
+                    *parts += 1;
+                    whole.push_str(text);
+                }
+                None => now.push((message.into(), 1, text.into())),
+            });
+    }
+
+    /// As `say`, what it wrote as `message` whole.
+    pub fn say_written(&self, cursor: u64, entry: Value, message: &str) {
+        self.writing.send_if_modified(|now| {
+            now.retain(|(id, ..)| id != message);
+            false
+        });
+        self.say(cursor, entry);
     }
 
     /// The agent begins the session `id` (`/clear`): its file, once the computer finds it, holds
@@ -649,8 +676,16 @@ async fn converse(mut send: SendStream, mut recv: RecvStream, asked: &Value, ser
         let (entries, at) = after(&now.said, cursor);
         (now.id.clone(), entries, at)
     };
+    let mut writing = serving.writing.subscribe();
+    let mut told = writing.borrow_and_update().clone();
     let mut answer = json!({ "id": id,
         "result": { "entries": entries, "cursor": at, "session": following } });
+    if !told.is_empty() {
+        let being = told.iter();
+        answer["result"]["writing"] = being
+            .map(|(id, parts, text)| json!({ "message": id, "parts": parts, "text": text }))
+            .collect();
+    }
     if let (None, Some(before)) = (
         &serving.asked_from.lock().unwrap().last().cloned().flatten(),
         *serving.before.lock().unwrap(),
@@ -666,6 +701,23 @@ async fn converse(mut send: SendStream, mut recv: RecvStream, asked: &Value, ser
     loop {
         tokio::select! {
             changed = session.changed() => if changed.is_err() { return },
+            _ = writing.changed() => {
+                let now = writing.borrow_and_update().clone();
+                for (id, parts, text) in &now {
+                    let before = told.iter().find(|(t, ..)| t == id);
+                    let (had, from) = before.map_or((0, 0), |(_, n, t)| (*n, t.len()));
+                    if *parts == had {
+                        continue;
+                    }
+                    let piece = json!({ "message": id, "part": had, "text": text[from..] });
+                    let event = json!([{ "event": "agent.writing", "params": [TILE, piece] }]);
+                    if write_frame(&mut send, event.to_string().as_bytes()).await.is_err() {
+                        return;
+                    }
+                }
+                told = now;
+                continue;
+            }
             // The phone sends nothing more: its end of the stream closes as it lets go.
             _ = read_frame(&mut recv) => return,
         }
@@ -679,7 +731,10 @@ async fn converse(mut send: SendStream, mut recv: RecvStream, asked: &Value, ser
             continue;
         }
         (following, at) = (now, now_at);
-        let event = json!([{ "event": "agent.said", "params": [TILE, entries, at, following] }]);
+        told = serving.writing.borrow().clone();
+        let still: Vec<&String> = told.iter().map(|(id, ..)| id).collect();
+        let event =
+            json!([{ "event": "agent.said", "params": [TILE, entries, at, following, still] }]);
         if write_frame(&mut send, event.to_string().as_bytes())
             .await
             .is_err()

@@ -315,6 +315,35 @@ test("tools used one after another fold into one row that counts them, \"Read 3 
   await expect(group.nth(1).locator("[data-tools-failed]")).toHaveText("1 failed");
 });
 
+test("what an agent is writing grows at the foot of its chat, its markdown drawn as it comes, and becomes the finished message in one step", async () => {
+  const say = (piece: object) => page.evaluate((p) => (window as unknown as { say(p: object): number }).say({ session: "s", cursor: 1, ...p }), piece);
+  const chat = page.locator("[data-chat]");
+  const words = () => chat.locator(".said-agent").allInnerTexts();
+  await say({ entries: [{ id: "e0", at: 1, who: "person", text: "Go" }] });
+  await say({ entries: [], writing: "Two **things**:" });
+  expect(await words()).toEqual(["Two things:"]);
+  const long = `Two **things**:\n\n${Array.from({ length: 40 }, (_, n) => `- item ${n}`).join("\n")}`;
+  await say({ entries: [], writing: long });
+  await expect(chat.locator("[data-writing] strong")).toHaveText("things");
+  await expect(chat.locator("[data-writing] .item")).toHaveCount(40);
+  const away = () => chat.evaluate((c) => c.scrollHeight - c.scrollTop - c.clientHeight);
+  expect(await away(), "the newest line stays in sight").toBeLessThan(1);
+  // Scrolled up, the person is left where they read as more comes.
+  await chat.evaluate((c) => { c.scrollTop = 0; });
+  await say({ entries: [], writing: `${long}\n- one more` });
+  expect(await chat.evaluate((c) => c.scrollTop)).toBe(0);
+  // A tool's row and the next message's first words, as the finished one comes.
+  await say({ entries: [{ id: "e1", at: 2, who: "agent", text: `${long}\n- one more` }, { id: "e2", at: 3, who: "agent", tool: { id: "t1", name: "Read" } }], writing: "Next" });
+  expect(await chat.locator(".said-agent").evaluateAll((els) => els.map((e) => [e.hasAttribute("data-writing"), e.querySelectorAll(".item").length]))).toEqual([[false, 41], [true, 0]]);
+  expect(await chat.evaluate((c) => c.lastElementChild!.textContent)).toBe("Next");
+  await say({ entries: [], writing: "" });
+  await expect(chat.locator("[data-writing]")).toHaveCount(0);
+  // Another session begins: what was being written is not of it.
+  await say({ entries: [], writing: "Cut" });
+  await say({ session: "s2", entries: [{ id: "n1", at: 4, who: "person", text: "Anew" }] });
+  await expect(chat.locator("[data-writing]")).toHaveCount(0);
+});
+
 test("a long conversation of words and tools, drawn newest first a slice at a time, folds each run of tools and leaves every word outside the folds", async () => {
   const entries = Array.from({ length: 900 }, (_, i) => i % 3 === 0
     ? { id: `e${i}`, at: i, who: "agent", text: `step ${i}` }

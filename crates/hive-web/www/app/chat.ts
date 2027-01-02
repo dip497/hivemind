@@ -54,6 +54,9 @@ export class Chat {
    *  coming up among them. */
   private away = 0;
   private readonly nothing = h("p", { class: "ended", hidden: true }, "Nothing said yet");
+  /** What the agent is writing, under all it said, until the session file says it whole. */
+  private readonly writing = h("div", { class: "said-agent md", "data-writing": "" });
+  private written = "";
   /** Until the computer first answers. */
   private readonly loading = h("p", { class: "ended loading", role: "status", "data-loading": "" }, h("span", { class: "dot", "data-state": "working" }), "Loading chat…");
   private ids = new Set<string>();
@@ -103,12 +106,39 @@ export class Chat {
     this.showMore();
     const following = this.el.scrollHeight - this.el.scrollTop - this.el.clientHeight < 48;
     const fresh = this.toDraw(piece.entries);
-    this.nothing.hidden = this.ids.size > 0 || this.pending.length > 0 || this.files.size > 0;
-    if (!fresh.length) return;
+    this.writes(piece.writing ?? "");
+    this.nothing.hidden = this.hasRows();
+    if (!fresh.length) {
+      if (following) this.el.scrollTop = this.el.scrollHeight;
+      this.placed();
+      return;
+    }
     this.draw(fresh, following, false);
     // Most of a session file may be what tools gave back: a chat that opens nearly empty goes on back.
     if (!this.filled && this.ids.size < FEW_ENTRIES) void this.loadEarlier();
     this.filled = true;
+  }
+
+  /** The agent is writing `text`: drawn again whole, as a later line may change how an earlier reads. */
+  private writes(text: string): void {
+    if (text === this.written && this.writing.isConnected === !!text) return;
+    this.written = text;
+    if (!text) return this.writing.remove();
+    this.writing.replaceChildren(...markdown(text));
+    if (!this.writing.isConnected) {
+      const sending = this.pending[0]?.el;
+      if (sending) sending.before(this.writing);
+      else this.el.append(this.writing);
+    }
+  }
+
+  private hasRows(): boolean {
+    return this.ids.size > 0 || this.pending.length > 0 || this.files.size > 0 || !!this.written;
+  }
+
+  /** What stays under everything said: what is being written, then what is being sent. */
+  private foot(): HTMLElement | undefined {
+    return this.writing.isConnected ? this.writing : this.pending[0]?.el;
   }
 
   /** Of `entries`, those not here yet that need a row of their own; what a tool gave back goes to
@@ -151,8 +181,8 @@ export class Chat {
       while (next > 0 && (!rows.length || performance.now() - t < SLICE_MS)) rows.unshift(this.row(fresh[--next]!));
       const news = rows.filter((row) => !row.classList.contains("said-program")).length;
       if (!older && !above) {
-        // Above what is still being sent, which stays at the foot.
-        const foot = this.pending[0]?.el;
+        // Above what is being written and sent, which stays at the foot.
+        const foot = this.foot();
         if (foot) foot.before(...rows);
         else this.el.append(...rows);
         this.fold();
@@ -236,7 +266,7 @@ export class Chat {
   private drop(mine: { el: HTMLElement }): void {
     mine.el.remove();
     this.pending = this.pending.filter((p) => p !== mine);
-    this.nothing.hidden = this.loading.isConnected || this.ids.size > 0 || this.pending.length > 0 || this.files.size > 0;
+    this.nothing.hidden = this.loading.isConnected || this.hasRows();
   }
 
   /** Show the row of a file the agent sent at `at`, where that falls among what was said. */
@@ -253,7 +283,7 @@ export class Chat {
   removeFile(row: HTMLElement): void {
     this.files.delete(row);
     row.remove();
-    this.nothing.hidden = this.loading.isConnected || this.ids.size > 0 || this.pending.length > 0 || this.files.size > 0;
+    this.nothing.hidden = this.loading.isConnected || this.hasRows();
   }
 
   private putFile(row: HTMLElement, at: number): void {
@@ -263,7 +293,7 @@ export class Chat {
       const when = (child as HTMLElement).dataset.at ?? child.querySelector<HTMLElement>("[data-at]")?.dataset.at;
       if (when !== undefined && Number(when) > at) return child.before(row);
     }
-    const foot = this.pending[0]?.el;
+    const foot = this.foot();
     if (foot) foot.before(row);
     else this.el.append(row);
   }
