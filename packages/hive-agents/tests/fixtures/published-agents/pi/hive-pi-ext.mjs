@@ -3,6 +3,7 @@
 // Self-contained: only node built-ins + `typebox` (typebox is bundled with pi at runtime).
 import net from "node:net";
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { Type } from "typebox";
 
 export default function (pi) {
@@ -33,9 +34,35 @@ export default function (pi) {
     return "";
   };
 
+  // ── what it is writing, for the chats that follow it: each run of its text, never its thinking,
+  //    told a piece at a time, at most every 150 ms. `said` is how much of `text` was told. ──
+  let writing = null;
+  const tellWriting = () => {
+    const w = writing;
+    if (!w) return;
+    clearTimeout(w.timer);
+    w.timer = null;
+    if (w.text.length === w.said) return;
+    post("agent.writing", { tileId: tile, message: w.id, part: w.part++, text: w.text.slice(w.said) });
+    w.said = w.text.length;
+  };
+  pi.on("message_update", async (event) => {
+    const e = event && event.assistantMessageEvent;
+    if (!e || e.type !== "text_delta" || typeof e.delta !== "string") return;
+    // Text on either side of a tool call is said apart, as the session file has it.
+    if (!writing || writing.block !== e.contentIndex) {
+      tellWriting();
+      writing = { id: randomUUID(), block: e.contentIndex, part: 0, text: "", said: 0, timer: null };
+    }
+    writing.text += e.delta;
+    if (!writing.timer) writing.timer = setTimeout(tellWriting, 150);
+  });
+
   let lastText = "";
   pi.on("agent_start", async () => { lastText = ""; post("agent.event", { tileId: tile, event: "turn.started" }); });
   pi.on("message_end", async (event) => {
+    tellWriting();
+    writing = null;
     const m = event && event.message;
     if (m && m.role === "assistant") { const t = textOf(m); if (t) lastText = t; }
   });

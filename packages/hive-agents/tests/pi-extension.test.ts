@@ -1,7 +1,8 @@
 // pi's bridge extension (fixtures/published-agents/pi/hive-pi-ext.mjs), loaded as pi loads it:
 // its orchestration tools are `hive ctl … --json`, each answering what the CLI printed, a result
 // printed with a failing exit (a read that timed out) included; a failure says why; and a turn's
-// reply goes to the control plane on the tile's token before the turn end.
+// reply goes to the control plane on the tile's token before the turn end, and what it is writing
+// as it writes it.
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import fs from "node:fs";
 import net from "node:net";
@@ -96,4 +97,27 @@ test("every connection signs in with the tile's token first; a turn's reply goes
     ["initialize", { token: "tok" }],
     ["agent.event", { tileId: "hm:me", event: "turn.ended" }],
   ]);
+});
+
+test("the text it writes is told as it comes, each run of it apart, whole by the time the message ends, and never its thinking", async () => {
+  heard.length = 0;
+  const update = (e: Record<string, unknown>) => handlers.message_update!({ message: { role: "assistant" }, assistantMessageEvent: e });
+  const written = () => heard.map((l) => JSON.parse(l)).filter((m) => m.method === "agent.writing").map((m) => m.params as { message: string; part: number; text: string; tileId: string });
+  const until = async (n: number) => { for (let i = 0; i < 100 && written().length < n; i++) await new Promise((r) => setTimeout(r, 10)); };
+  await update({ type: "thinking_delta", contentIndex: 0, delta: "secret plan" });
+  await update({ type: "text_delta", contentIndex: 1, delta: "Look" });
+  await update({ type: "text_delta", contentIndex: 1, delta: "ing" });
+  await until(1);
+  expect(written().map((w) => w.text)).toEqual(["Looking"]);
+  await update({ type: "text_delta", contentIndex: 1, delta: " now." });
+  await update({ type: "text_delta", contentIndex: 3, delta: "Found it." });
+  await handlers.message_end!({ message: { role: "assistant", content: [] } });
+  await until(3);
+  const all = written().sort((a, b) => a.text.localeCompare(b.text));
+  const runs = new Map<string, string[]>();
+  for (const w of all.sort((a, b) => a.part - b.part)) runs.set(w.message, [...(runs.get(w.message) ?? []), w.text]);
+  expect([...runs.values()].map((r) => r.join("")).sort()).toEqual(["Found it.", "Looking now."]);
+  expect(heard.join("")).not.toContain("secret plan");
+  await new Promise((r) => setTimeout(r, 250));
+  expect(written().length).toBe(3);
 });

@@ -126,6 +126,7 @@ function tilesOf(event: EventMessage): string[] | null {
   switch (event.event) {
     case "terminal.data":
     case "agent.said":
+    case "agent.writing":
     case "agent.filesChanged":
     case "terminal.exit":
     case "terminal.keyboard":
@@ -198,7 +199,7 @@ export function servePeer(server: Pick<WorkspaceServer, "connect" | "answer" | "
   };
   const outbound = (event: EventMessage): EventMessage | null => {
     const out = routed(event);
-    return out && out.event !== "terminal.data" && out.event !== "agent.said" ? { event: out.event, params: egress(out.params) as unknown[] } : out;
+    return out && out.event !== "terminal.data" && out.event !== "agent.said" && out.event !== "agent.writing" ? { event: out.event, params: egress(out.params) as unknown[] } : out;
   };
   const routed = (event: EventMessage): EventMessage | null => {
     if (event.event === "store.changed") return null; // the document reaches peers by its own sync

@@ -147,6 +147,13 @@ field reference; `claude/agent.yaml` in the published fixtures is the richest ex
    `launch.hcp`): the same generic hook hands it over before the turn end, natively, with no
    script of the plugin's.
 
+   When a native event hands over what the agent is writing, piece by piece (Claude Code's
+   `MessageDisplay`), name its fields with `writing: { message, part, text }` in place of `emit`:
+   a phone then shows the reply as it is written. `part` must count a message's pieces from 0, and
+   the text must be what the session file will say, or the preview jumps when the message is done.
+   It runs on every few lines, so it is wired only where the native hook is (not on Windows). An
+   app older than `writing` refuses the manifest too.
+
    Anything data cannot say is a script **the plugin ships**, never code in the host: list it
    in `assets` with a `hook:` name (and `produces:` for the events it reports), and name that
    hook in `events`. It loads the host's SDK — `const hive = require(process.env.HIVE_SDK)` —

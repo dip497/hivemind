@@ -2,12 +2,22 @@
  * What a hook says to the control plane for one canonical event, from the agent's payload: the
  * `agent.event` it reports (a closed list of ids and counts, never text the agent wrote), after
  * signing in with the tile's token, and, for an entry that answers, the request for the answer.
+ * An entry that hands over what the agent is writing (`writing:`) says that piece alone instead.
  * One owner for the event script and the hook door (hook-door.ts), so both functions are
  * self-contained: the script carries their source.
  */
-export interface HookSpec { event: string; kind?: string; outcome?: string; answer?: boolean; reply?: string }
+export interface HookSpec { event: string; kind?: string; outcome?: string; answer?: boolean; reply?: string; writing?: string }
 
 export function hookLines(spec: HookSpec, tileId: string, token: string, e: Record<string, any>): Array<Record<string, unknown>> {
+  if (spec.writing) {
+    const [message, part, text] = spec.writing.split(",").map((key) => e[key]);
+    // A subagent's words are not its agent's. A piece past what the host takes in a line is left to the session file.
+    if (e.agent_id != null || typeof message !== "string" || typeof part !== "number" || typeof text !== "string" || text.length > 128 * 1024) return [];
+    return [
+      { jsonrpc: "2.0", method: "initialize", params: { token: token } },
+      { jsonrpc: "2.0", method: "agent.writing", params: { tileId: tileId, message: message, part: part, text: text } },
+    ];
+  }
   const out: Record<string, unknown> = { tileId: tileId, event: spec.event };
   if (spec.outcome) out.outcome = spec.outcome;
   if (spec.kind) out.kind = spec.kind;

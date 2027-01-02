@@ -346,7 +346,11 @@ function validateHooks(raw: unknown): AgentHooks {
       req(isObj(e), `hooks.events.${event}[${i}] must be a map`);
       const entry = e as Record<string, unknown>;
       const at = `hooks.events.${event}[${i}]`;
-      req((entry.hook === undefined) !== (entry.emit === undefined), `${at} needs exactly one of hook or emit`);
+      req([entry.hook, entry.emit, entry.writing].filter((v) => v !== undefined).length === 1, `${at} needs exactly one of hook, emit or writing`);
+      if (entry.writing !== undefined) {
+        const w = entry.writing;
+        req(isObj(w) && Object.keys(w).length === 3 && ["message", "part", "text"].every((k) => typeof (w as Record<string, unknown>)[k] === "string" && /^\w{1,64}$/.test((w as Record<string, string>)[k]!)), `${at}.writing must name the payload's fields for message, part and text`);
+      }
       if (entry.hook !== undefined) req(typeof entry.hook === "string" && HOOK_NAME_RE.test(entry.hook) && entry.hook !== EVENT_HOOK, `${at}.hook must name tracker or a script in assets`);
       if (entry.emit !== undefined) req(isAgentEventName(entry.emit), `${at}.emit must be one of ${AGENT_EVENTS.join(", ")}`);
       if (entry.outcome !== undefined) req(entry.emit === "turn.ended" && (TURN_OUTCOMES as readonly unknown[]).includes(entry.outcome), `${at}.outcome is for emit: turn.ended, one of ${TURN_OUTCOMES.join(", ")}`);
@@ -725,7 +729,7 @@ export function defFromManifest(data: unknown, opts: ManifestLoadOptions = {}): 
   // A report (and the reply it hands over) is signed in as the agent's own tile, with the token
   // only a launch gives it.
   const reports = isObj(m.hooks) && isObj((m.hooks as Record<string, unknown>).events)
-    && Object.values((m.hooks as { events: Record<string, unknown> }).events).flat().some((e) => isObj(e) && (e as { emit?: unknown }).emit !== undefined);
+    && Object.values((m.hooks as { events: Record<string, unknown> }).events).flat().some((e) => isObj(e) && ((e as { emit?: unknown }).emit !== undefined || (e as { writing?: unknown }).writing !== undefined));
   if (reports) req((m.launch as { hcp?: unknown } | undefined)?.hcp === true, "hooks: an entry that reports (emit) needs launch.hcp: true");
   if (!wiredToControlPlane) {
     req(m.caps.turnSignal === false,

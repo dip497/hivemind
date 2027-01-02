@@ -27,7 +27,8 @@ const VIAS: Via[] = ["script", "native"];
 /** The agent's hook, run through `via` with `env` in front of it and `payload` on stdin, reporting
  *  to the host on `sock`. It is told the payload's keys to keep as a launch tells it. */
 async function hook(via: Via, sock: string, entryEnv: Record<string, string>, payload: unknown) {
-  const env = { [EVENT_ENV.keep]: keptFields({ answer: entryEnv[EVENT_ENV.answer] === "1", reply: entryEnv[EVENT_ENV.reply] }), ...entryEnv };
+  const [message, part, text] = entryEnv[EVENT_ENV.writing]?.split(",") ?? [];
+  const env = { [EVENT_ENV.keep]: keptFields({ ...(message && part && text ? { writing: { message, part, text } } : {}), answer: entryEnv[EVENT_ENV.answer] === "1", reply: entryEnv[EVENT_ENV.reply] }), ...entryEnv };
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "evh-"));
   const door = via === "native" ? await startHookDoor({ path: path.join(dir, "door.sock"), sock }) : undefined;
   const script = path.join(dir, "hook.cjs");
@@ -165,3 +166,41 @@ for (const via of VIAS) {
     }
   });
 }
+
+// The native hook alone: an agent waits for each piece, so the script is never run for one.
+test("a piece of what an agent is writing reaches the host as that alone; a subagent's, and one with no text, reach nobody", { skip: noHiveNet }, async () => {
+  const env = { HIVEMIND_TILE: "hm:t1", HCP_TOKEN: "tok", HIVE_EVENT_WRITING: "message_id,index,delta" };
+  const payload = { hook_event_name: "MessageDisplay", session_id: "s1", cwd: "/secret", message_id: "m1", index: 2, final: false, delta: "one\ntwo\n" };
+  const h = await host();
+  for (const p of [payload, { ...payload, agent_id: "sub" }, { ...payload, delta: undefined }]) {
+    const r = await hook("native", h.sock, env, p);
+    assert.equal(await r.exited, 0);
+    assert.equal(r.printed(), "", "the agent draws what it wrote itself");
+  }
+  await new Promise((res) => setTimeout(res, 50));
+  h.close();
+  assert.deepEqual(h.got, [
+    { jsonrpc: "2.0", method: "initialize", params: { token: "tok" } },
+    { jsonrpc: "2.0", method: "agent.writing", params: { tileId: "hm:t1", message: "m1", part: 2, text: "one\ntwo\n" } },
+  ]);
+});
+
+test("the host keeps a piece for the tile whose token sent it, and drops one that names another", { skip: noHiveNet }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "evh-"));
+  const wrote: Array<[string, unknown]> = [];
+  const plane = new ControlPlane({ dir: () => dir, windowsUp: () => false, writing: { wrote: (tile: string, p: { text: string }) => wrote.push([tile, p.text]), began: () => {}, ended: () => {}, forget: () => {} } } as unknown as ControlPlaneOptions);
+  const sock = path.join(dir, "s.sock");
+  const server = plane.listen(sock);
+  try {
+    await until(() => fs.existsSync(sock));
+    const env = { HCP_TOKEN: tileToken(readOrCreateToken(dir), "hm:t1"), HIVE_EVENT_WRITING: "message_id,index,delta" };
+    const payload = { message_id: "m1", index: 0, delta: "hello" };
+    await (await hook("native", sock, { ...env, HIVEMIND_TILE: "hm:t2" }, payload)).exited;
+    await (await hook("native", sock, { ...env, HIVEMIND_TILE: "hm:t1" }, payload)).exited;
+    await until(() => wrote.length > 0);
+    assert.deepEqual(wrote, [["t1", "hello"]]);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

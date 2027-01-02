@@ -35,11 +35,13 @@ export function startHookDoor(o: { path: string; sock: string }): Promise<HookDo
       const env = said.env ?? {};
       const tile = env.HIVEMIND_TILE ?? "";
       const event = env[EVENT_ENV.event] ?? "";
-      if (!tile || !event) { conn.end(); return; }
+      const writing = env[EVENT_ENV.writing];
+      if (!tile || (!event && !writing)) { conn.end(); return; }
       let e: Record<string, unknown> = {};
       try { e = JSON.parse(said.stdin ?? "") || {}; } catch { /* reported without its ids */ }
       const answer = env[EVENT_ENV.answer] === "1";
-      const lines = hookLines({ event, kind: env[EVENT_ENV.kind], outcome: env[EVENT_ENV.outcome], answer, reply: env[EVENT_ENV.reply] }, tile, env.HCP_TOKEN ?? "", e);
+      const lines = hookLines({ event, kind: env[EVENT_ENV.kind], outcome: env[EVENT_ENV.outcome], answer, reply: env[EVENT_ENV.reply], writing }, tile, env.HCP_TOKEN ?? "", e);
+      if (!lines.length) { conn.end(); return; }
       const c = up = net.connect(o.sock, () => {
         c.write(lines.map((l) => JSON.stringify(l) + "\n").join(""));
         if (!answer) { c.end(); conn.end(); }

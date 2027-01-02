@@ -8,7 +8,7 @@ import type { PageBox, PageComment, ReviewComment, ReviewIntent } from "@hivemin
 import type { FindFilesPage, GrepMode, GrepPage } from "./code.js";
 import type { BlameOptions, BlamePayload, CommitInfo, DiffPayload, DiffScope, FileHistoryCursor, FileHistoryPage, GitBranchList, GitRevision, GitStatusSnapshot, HandedOff, LogOptions, LogPage, WorktreeCreateOpts, WorktreeEntry } from "./git.js";
 import type { SleepAnswer, WakeAnswer } from "./agents.js";
-import type { AgentAnswer, AgentChange, Approval, Answerer, AgentChanges, AgentEvent, AgentItem, AgentRead, AgentSessions, ConversationEntry, SentFile, SentFilePiece, SlashCommand, Folders, Links, PipeChange, Places, SpawnChange, StartAgent, StartImage, Startable, StatusChange, TileOpened, ToolUse } from "./agents.js";
+import type { AgentAnswer, AgentChange, Approval, Answerer, AgentChanges, AgentEvent, AgentItem, AgentRead, AgentSessions, ConversationEntry, ReplyBeingWritten, ReplyPiece, SentFile, SentFilePiece, SlashCommand, Folders, Links, PipeChange, Places, SpawnChange, StartAgent, StartImage, Startable, StatusChange, TileOpened, ToolUse } from "./agents.js";
 import type { ActivityLevels, ExitInfo, LastLines, TerminalOpts, Typist } from "./terminals.js";
 import type { JoinQuestion, JoinRequests, PersonHere } from "./people.js";
 import type { GuestAnswer } from "@hivemind/workspace-host/connect";
@@ -199,11 +199,12 @@ export interface WorkspaceMethods {
   /** What the agent in `tile` and the person said to each other, after `cursor` in `session` (none,
    *  or another session than its own now: the last of it), how far into its session file that goes,
    *  and the session; then each `agent.said` as it is written, from the start of each session it
-   *  begins since, until the connection goes. `session` is left out for an agent with none. */
+   *  begins since, until the connection goes. `session` is left out for an agent with none.
+   *  `writing` (0.42): the messages it is writing now, left out when none; then each `agent.writing`. */
   /** (0.39) What was said just before byte `before` of its session `session`: where `agent.conversation`
    *  or this last answered it begins. `before` 0: nothing earlier. */
   "agent.conversationBefore": (tile: string, session: string, before: number) => { entries: ConversationEntry[]; before: number };
-  "agent.conversation": (tile: string, cursor?: number, session?: string) => { entries: ConversationEntry[]; cursor: number; session?: string };
+  "agent.conversation": (tile: string, cursor?: number, session?: string) => { entries: ConversationEntry[]; cursor: number; session?: string; writing?: ReplyBeingWritten[] };
   /** (0.9 of spec/agents.md) The tool use `use` in the conversation of the agent of `tile`, unfolded. */
   "agent.tool": (tile: string, use: string) => ToolUse;
   /** (0.32) The session the agent in `tile` is in, and its file on this machine. */
@@ -432,8 +433,12 @@ export interface WorkspaceEvents {
   /** A terminal's output, to the clients that show it. */
   "terminal.data": (tile: string, data: string) => void;
   /** What was said next in the conversation of the agent in `tile`, to whoever follows it, in its
-   *  session `session`. */
-  "agent.said": (tile: string, entries: ConversationEntry[], cursor: number, session: string) => void;
+   *  session `session`; `writing` (0.42): the messages it is still writing, left out when none:
+   *  `entries` holds any other. */
+  "agent.said": (tile: string, entries: ConversationEntry[], cursor: number, session: string, writing?: string[]) => void;
+  /** (0.42) The next piece of a message the agent in `tile` is writing, to whoever follows its
+   *  conversation; null: it is writing none now. */
+  "agent.writing": (tile: string, piece: ReplyPiece | null) => void;
   /** (0.39) The files the agent of `tile` sent, whole, to whoever asked `agent.files`, when they change. */
   "agent.filesChanged": (tile: string, files: SentFile[]) => void;
   /** A terminal's session ended, to the clients that showed it. */
