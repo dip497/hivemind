@@ -609,6 +609,7 @@ async function serveAgentBrowserPort(): Promise<void> {
     near: inFrameOf,
     open: openPageFor,
     acted: agentActed,
+    keepDrawn: (targetId, done) => void browserTileOf(targetId).then((t) => t && pageStreams.whileDrawn(t.tileId, t.page, () => done)),
     targetOf: (page) => pageTargets.get(page),
     downloads: pageDownloads,
   });

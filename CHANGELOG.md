@@ -9,6 +9,8 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Fixed: agents no longer move your canvas to take a picture of a page. A screenshot or recording of a Browser tile out of your view never finished, so agents brought the tile forward with `hive ctl focus`. It now works wherever you are looking.
+- Changed: `hive ctl focus` run by an agent shows a note with **Show** in place of moving you and your keyboard to its tile. To be taken there as before, choose **Go to it** in **Settings → Agents → When an agent starts an agent or shows a tile**.
 - Fixed: the phone page opened from an iPhone's Home Screen reaches the bottom of the screen; its tabs and reply box sat about a status bar's height too high.
 - Added: the iPhone app does what the phone page in a browser does in an agent's chat. A message shows as it goes and, when it fails, stays with **Try again** and **Put back**; earlier messages load above; tools used one after another fold into one line; files an agent sends can be downloaded and saved; `/` lists the agent's commands; up to four photos go with a message; several questions are asked one at a time. A tap in the terminal clicks, a lost connection is said, and Home shows what an agent left running and can hide asleep agents.
 - Added: an agent's reply shows as it is written, in the iPhone app's chat and on the phone page, in place of all at once when it is done. With Claude Code (every few lines) and pi, once their agents are updated from HiveHub; not on Windows for Claude Code. Codex says nothing while it writes, so its replies still show when done.

@@ -27,7 +27,7 @@ const REFUSED = new Set([
 const COOKIE_READS = new Set(["Storage.getCookies", "Network.getAllCookies", "Network.getCookies"]);
 /** Commands that change a site's cookies or data, and where each says which site. */
 const COOKIE_WRITES = new Set(["Network.setCookie", "Network.setCookies", "Storage.setCookies", "Network.deleteCookies", "Storage.clearDataForOrigin"]);
-const WORTH_READING = /"(?:Input\.|Target\.|Browser\.|Storage\.|Network\.|Page\.reload"|Page\.bringToFront"|Page\.printToPDF"|Page\.handleJavaScriptDialog"|Page\.setDownloadBehavior")/;
+const WORTH_READING = /"(?:Input\.|Target\.|Browser\.|Storage\.|Network\.|Page\.reload"|Page\.bringToFront"|Page\.printToPDF"|Page\.handleJavaScriptDialog"|Page\.setDownloadBehavior"|Page\.captureScreenshot"|Page\.startScreencast"|Page\.stopScreencast")/;
 /** Commands that change what the person sees: the page says who is driving it while they come. */
 const ACTS = /"(?:Input\.|Page\.navigate"|Page\.reload")/;
 /** Ids the relay asks Chromium with itself; their answers are its own. */
@@ -76,6 +76,8 @@ export interface BrowserPages {
   open(agentTile: string, url: string): Promise<string>;
   /** `agent` has just changed what the page `targetId` shows. */
   acted(agent: string | null, targetId: string): void;
+  /** Keep the page `targetId` drawn until `done`, though its tile is out of the window's view. */
+  keepDrawn(targetId: string, done: Promise<void>): void;
   /** The DevTools target of `page`, once known. */
   targetOf(page: WebContents): string | undefined;
   downloads: PageDownloads;
@@ -231,12 +233,18 @@ function relay(client: WebSocket, to: string, own: string | undefined, pages: Br
   let ownId = OWN_IDS;
   let ownPending = 0;
   const ask = (m: Record<string, unknown>) => { ownPending++; upstream.send(JSON.stringify({ id: ownId++, ...m })); };
+  /** What needs a page drawn, by the command's id or the page a recording is of: how to end it. */
+  const drawing = new Map<number | string, () => void>();
+  const keepDrawn = (key: number | string, target: string) => {
+    if (!drawing.has(key)) pages.keepDrawn(target, new Promise((done) => drawing.set(key, done)));
+  };
+  const drawnEnough = (key: number | string) => { drawing.get(key)?.(); drawing.delete(key); };
   const waiting: string[] = [];
   const toChromium = (text: string) => (upstream.readyState === WebSocket.OPEN ? upstream.send(text) : waiting.push(text));
   const toAgent = (m: unknown) => { if (client.readyState === WebSocket.OPEN) client.send(typeof m === "string" ? m : JSON.stringify(m)); };
   const answer = (m: Message, body: Record<string, unknown>) => toAgent({ id: m.id, ...body, ...(m.sessionId ? { sessionId: m.sessionId } : {}) });
   const notFound = (m: Message) => answer(m, { error: { code: -32602, message: "No target with given id found" } });
-  const self: Connection = { agent, held: new Set(own ? [own] : []), end: () => { connections.delete(self); client.terminate(); upstream.terminate(); } };
+  const self: Connection = { agent, held: new Set(own ? [own] : []), end: () => { connections.delete(self); for (const key of [...drawing.keys()]) drawnEnough(key); client.terminate(); upstream.terminate(); } };
   connections.add(self);
   const end = () => self.end();
   const refuse = (m: Message, message: string) => answer(m, { error: { code: -32000, message } });
@@ -307,6 +315,11 @@ function relay(client: WebSocket, to: string, own: string | undefined, pages: Br
           const page = target ? await pageOf(target) : null;
           if (page && !page.isDestroyed()) closeDialogBox(page);
         }
+        // Chromium never answers for a picture of a page it is not drawing.
+        const pictured = m?.sessionId ? sessions.get(m.sessionId) : own;
+        if (pictured && m?.method === "Page.captureScreenshot" && typeof m.id === "number") keepDrawn(m.id, pictured);
+        if (pictured && m?.method === "Page.startScreencast") keepDrawn(pictured, pictured);
+        if (pictured && m?.method === "Page.stopScreencast") drawnEnough(pictured);
         if (m?.method && SETS_DOWNLOADS.has(m.method)) {
           try {
             downloads.ask(m.params ?? {});
@@ -346,6 +359,10 @@ function relay(client: WebSocket, to: string, own: string | undefined, pages: Br
     const said = data.toString();
     // Chromium names a download by an id Electron does not give: page-downloads.ts tells the agent.
     if (said.startsWith('{"method":"Page.download')) return;
+    if (drawing.size) {
+      const answered = /^\{"id":(\d+)/.exec(said)?.[1];
+      if (answered) drawnEnough(Number(answered));
+    }
     fromChromium = fromChromium.then(async () => {
       const text = guards.size ? guarded(said) : said;
       const mentionsHidden = hidden.size > 0 && [...hidden].some((s) => text.includes(s));

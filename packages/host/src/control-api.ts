@@ -148,7 +148,7 @@ export function controlApi(o: ControlApiOptions): Domain<Method> {
       "plugin.open": async (from, plugin, frame) => (await o.control()).pluginOpen(callerOf(from), plugin, frame),
       "plugin.call": async (_from, plugin, command, args, tile) => (await o.control()).pluginCall(plugin, command, args, tile),
       "plugin.close": async (_from, instance, plugin) => (await o.control()).pluginClose(text(instance, "instance"), plugin != null ? text(plugin, "plugin") : undefined),
-      "tile.focus": done((w, tile) => w.focus(text(tile, "tile"))),
+      "tile.focus": async (from, tile) => { await (await o.control()).focus(text(tile, "tile"), callerOf(from)); return null; },
       "tile.look": async (_from, tile) => (await o.control()).look(text(tile, "tile")),
       "page.note": async (from, tile, note) => {
         const asked = pageNoteAsked(note);

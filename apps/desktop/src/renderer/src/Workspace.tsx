@@ -47,7 +47,7 @@ import { reloadWallpapers } from "./live/wallpaper-store";
 import type { SceneAgent } from "./live/roster";
 import { CanvasOverlay } from "./CanvasOverlay";
 import { applyTheme, setPluginScene, setWallpaperActive } from "./theme-store";
-import { patchSettings, useSettings } from "./settings-store";
+import { getSettings, patchSettings, useSettings } from "./settings-store";
 import type { PinRect } from "./workspace/tile-surfaces";
 import { clampAnchor } from "./pin-anchor";
 import { pickEditorTile } from "./workspace/editor-target";
@@ -1107,8 +1107,11 @@ export function Workspace({ cwd, repoPath, root = null, updateAvailable = false,
           }
           case "tile.focus": {
             const id = String(p.tileId ?? "");
-            setSelectedTileId(id);
-            focusTile(id);
+            const go = () => { setSelectedTileId(id); focusTile(id); };
+            if (p.by === "agent" && getSettings().agents.whenAgentStartsAgent !== "go") {
+              const label = tilesRef.current.find((t) => t.id === id)?.label ?? "a tile";
+              if (selectedTileIdRef.current !== id) toast(`An agent wants to show you ${label}`, { id: `show-${id}`, action: { label: "Show", onClick: go } });
+            } else go();
             await reply(cmd.id, true, { ok: true });
             break;
           }

@@ -482,7 +482,10 @@ test("tool.open: a one-of-a-kind tool opened again brings its tile forward inste
   const first = await api.openTool(undefined, REPO, "@hivemind/issues/issues", {});
   assert.equal(await api.openTool(undefined, REPO, "@hivemind/issues/issues", {}), first);
   assert.deepEqual(deps.workspaces.getCore(REPO)?.tiles.map((t) => t.id), [first]);
-  assert.deepEqual(focused, [{ tileId: first }]);
+  assert.deepEqual(focused, [{ tileId: first, by: "person" }]);
+  // The window goes there for the person; for an agent it asks their setting first.
+  await api.focus(first, "tile-agent");
+  assert.deepEqual(focused[1], { tileId: first, by: "agent" });
 });
 
 test("plugin open by the id alone: a tool's id opens its tile; any other id is the window's to find", async () => {

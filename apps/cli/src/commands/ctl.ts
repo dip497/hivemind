@@ -474,7 +474,7 @@ const read = sub("read", "Wait for an agent's turn to finish and print its reply
   });
 });
 
-const focus = sub("focus", "Bring a tile forward in the window; prints { focused }", tileArg, (a) => onDrive(async (d) => {
+const focus = sub("focus", "Show the person a tile. From an agent it offers the tile in a note, unless their setting agents.whenAgentStartsAgent is go; no picture or page needs it. Prints { focused }", tileArg, (a) => onDrive(async (d) => {
   await d.call("tile.focus", [a.tileId]);
   return { focused: String(a.tileId) };
 }));
