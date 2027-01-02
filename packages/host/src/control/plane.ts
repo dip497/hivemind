@@ -10,7 +10,7 @@
  * statuses from the moment it is made; its verbs are made with their first use.
  */
 import path from "node:path";
-import { AGENT_EVENT_METHOD, cleanName, parseAgentEvent, turnEndKeepsWorking } from "@hivemind/agents";
+import { AGENT_EVENT_METHOD, AGENT_WRITING_METHOD, cleanName, parseAgentEvent, turnEndKeepsWorking } from "@hivemind/agents";
 import { TILE_SESSIONS_DIR, writeTrackedSession } from "@hivemind/agents/node";
 import { SUBMIT_DELAY_MS } from "@hivemind/agent-host/agent-io";
 import { KEY_GAP_MS } from "@hivemind/agent-host/keys";
@@ -32,6 +32,7 @@ import type { HcpCall } from "./protocol.js";
 import { TurnTracker } from "./turn-tracker.js";
 import { Waits } from "../waits.js";
 import type { TileLines } from "../tile-lines.js";
+import type { RepliesBeingWritten } from "../replies-being-written.js";
 import { socketIn } from "../socket-in.js";
 import { withPhotos } from "../start-places.js";
 
@@ -80,6 +81,8 @@ export interface ControlPlaneOptions {
    *  it, by the tile's bare id, each report of its agent (what it said since is read), and each
    *  tile closed. */
   lines?: Pick<TileLines, "set" | "reported" | "forget">;
+  /** What agents are writing, told each piece as their hooks say it, each turn and each tile closed. */
+  writing?: Pick<RepliesBeingWritten, "wrote" | "began" | "ended" | "forget">;
   /** What the agent of a tile waits on, as the person's devices are told it. */
   waitingOf?(bareTile: string): AgentItem["waiting"];
 }
@@ -375,6 +378,7 @@ export class ControlPlane {
     this.status.forget(bare);
     this.agentOf.delete(bare);
     this.o.lines?.forget(bare);
+    this.o.writing?.forget(bare);
     this.forgetRecorded(bare);
     this.spawnRecords.forget(bare);
     if (this.made) this.made.forgetTile(tileId);
@@ -424,6 +428,11 @@ export class ControlPlane {
       }
       return;
     }
+    if (method === AGENT_WRITING_METHOD) {
+      const r = (params ?? {}) as { tileId?: unknown };
+      if (typeof r.tileId === "string") this.o.writing?.wrote(toBareId(r.tileId), r);
+      return;
+    }
     if (method !== AGENT_EVENT_METHOD) return;
     const evt = parseAgentEvent(params);
     if (!evt) return;
@@ -439,6 +448,8 @@ export class ControlPlane {
     if (evt.event === "turn.ended") this.reportOwed.delete(bare);
     this.status.event(bare, evt);
     this.o.lines?.reported(bare, evt.sessionId);
+    if (evt.event === "turn.started" || evt.event === "session.started") this.o.writing?.began(bare);
+    if (evt.event === "turn.ended") this.o.writing?.ended(bare);
     // Hold agent-to-agent messages while this tile is mid-turn (its TUI would swallow them),
     // release one at its prompt.
     if (evt.event === "turn.started") { this.mailbox.setBusy(pid); return; }

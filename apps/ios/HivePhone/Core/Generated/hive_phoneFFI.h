@@ -257,6 +257,13 @@ typedef void (*UniffiCallbackInterfaceConversationListenerMethod1)(uint64_t, Rus
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_WRITING_LISTENER_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_WRITING_LISTENER_METHOD0
+typedef void (*UniffiCallbackInterfaceWritingListenerMethod0)(uint64_t, void* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_OVERVIEW_LISTENER_METHOD0
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_OVERVIEW_LISTENER_METHOD0
 typedef void (*UniffiCallbackInterfaceOverviewListenerMethod0)(uint64_t, uint64_t, void* _Nonnull, 
@@ -321,6 +328,15 @@ typedef struct UniffiVTableCallbackInterfaceConversationListener {
     UniffiCallbackInterfaceConversationListenerMethod0 _Nonnull said;
     UniffiCallbackInterfaceConversationListenerMethod1 _Nonnull ended;
 } UniffiVTableCallbackInterfaceConversationListener;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_WRITING_LISTENER
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_WRITING_LISTENER
+typedef struct UniffiVTableCallbackInterfaceWritingListener {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceWritingListenerMethod0 _Nonnull changed;
+} UniffiVTableCallbackInterfaceWritingListener;
 
 #endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_OVERVIEW_LISTENER
@@ -431,9 +447,19 @@ RustBuffer uniffi_hive_phone_ffi_fn_method_conversation_earlier_from(uint64_t pt
 void uniffi_hive_phone_ffi_fn_method_conversation_stop(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_TELL_WRITING
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_TELL_WRITING
+void uniffi_hive_phone_ffi_fn_method_conversation_tell_writing(uint64_t ptr, uint64_t listener, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_UNFOLD
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_UNFOLD
 uint64_t uniffi_hive_phone_ffi_fn_method_conversation_unfold(uint64_t ptr, RustBuffer id
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_WRITING
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATION_WRITING
+RustBuffer uniffi_hive_phone_ffi_fn_method_conversation_writing(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_CONVERSATIONLISTENER
@@ -459,6 +485,26 @@ void uniffi_hive_phone_ffi_fn_method_conversationlistener_said(uint64_t ptr, Rus
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATIONLISTENER_ENDED
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_CONVERSATIONLISTENER_ENDED
 void uniffi_hive_phone_ffi_fn_method_conversationlistener_ended(uint64_t ptr, RustBuffer why, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_WRITINGLISTENER
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_WRITINGLISTENER
+uint64_t uniffi_hive_phone_ffi_fn_clone_writinglistener(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_FREE_WRITINGLISTENER
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_FREE_WRITINGLISTENER
+void uniffi_hive_phone_ffi_fn_free_writinglistener(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_INIT_CALLBACK_VTABLE_WRITINGLISTENER
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_INIT_CALLBACK_VTABLE_WRITINGLISTENER
+void uniffi_hive_phone_ffi_fn_init_callback_vtable_writinglistener(const UniffiVTableCallbackInterfaceWritingListener* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_WRITINGLISTENER_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_METHOD_WRITINGLISTENER_CHANGED
+void uniffi_hive_phone_ffi_fn_method_writinglistener_changed(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_FN_CLONE_FOLLOWING
@@ -1248,9 +1294,21 @@ uint16_t uniffi_hive_phone_ffi_checksum_method_conversation_stop(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_TELL_WRITING
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_TELL_WRITING
+uint16_t uniffi_hive_phone_ffi_checksum_method_conversation_tell_writing(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_UNFOLD
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_UNFOLD
 uint16_t uniffi_hive_phone_ffi_checksum_method_conversation_unfold(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_WRITING
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATION_WRITING
+uint16_t uniffi_hive_phone_ffi_checksum_method_conversation_writing(void
     
 );
 #endif
@@ -1263,6 +1321,12 @@ uint16_t uniffi_hive_phone_ffi_checksum_method_conversationlistener_said(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATIONLISTENER_ENDED
 #define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_CONVERSATIONLISTENER_ENDED
 uint16_t uniffi_hive_phone_ffi_checksum_method_conversationlistener_ended(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_WRITINGLISTENER_CHANGED
+#define UNIFFI_FFIDEF_UNIFFI_HIVE_PHONE_FFI_CHECKSUM_METHOD_WRITINGLISTENER_CHANGED
+uint16_t uniffi_hive_phone_ffi_checksum_method_writinglistener_changed(void
     
 );
 #endif

@@ -1,4 +1,4 @@
-# Agents (0.10)
+# Agents (0.11)
 
 The person's agents, as their phone sees and drives them (M5, `docs/design/phone-app-2026-10-02.md`
 §4): every agent in the workspaces one of their devices holds, live; and starting one, stopping
@@ -276,6 +276,26 @@ before the answer. Each entry is one of
   cursors into its file. Whoever follows shows a conversation begun anew.
 - An agent with no session file found, or whose manifest maps no transcript, answers no entries
   and cursor 0, no session, and nothing more.
+
+(0.11) What the agent is writing now, before its session file has it, is told too, where the agent
+says it as it writes (`hook-protocol.md`, `agent.writing`). It is only a preview: the file decides
+what was said. The answer then has `writing`, each message as far as it came, left out when none:
+
+```json
+{ "writing": [{ "message": "<its id>", "parts": 3, "text": "<the first three pieces>" }] }
+```
+
+- The event `agent.writing` (`[tile, { "message", "part", "text" }]`) is the next piece: `part`
+  counts a message's pieces from 0. Whoever follows adds one whose `part` is the number it has, and
+  leaves out any other. `[tile, null]`: nothing is being written now.
+- A message's id is not its entry's. So `agent.said` ends with the ids of the messages still being
+  written (left out when none): the others are over, as its entries have them. Whoever follows takes
+  both in one step, and never shows a message twice.
+- A message is over once the file has an entry of the agent's that begins with its text (one
+  stopped part way is there as far as it came), and with it each message before it; when the next
+  turn or session begins; and 2.5 s after its turn ended.
+- It is sent to those who follow that agent's conversation and to no one else. Of one message, at
+  most 262,144 characters are told.
 
 (0.9) `agent.tool(tile, use)` answers one tool use of the agent's session now, unfolded, as the
 person opens its row:

@@ -158,6 +158,13 @@ export interface ApprovalWait {
   expiresAt: number;
 }
 
+/** (0.42) A piece of a message an agent is writing: of which message, its place among the message's
+ *  pieces from 0, and its text. */
+export interface ReplyPiece { message: string; part: number; text: string }
+
+/** (0.42) A message an agent is writing, as far as it came: its text, of `parts` pieces. */
+export interface ReplyBeingWritten { message: string; parts: number; text: string }
+
 /** One thing said in an agent's conversation (spec/agents.md "Conversation"): by the person, by
  *  the agent (its text, in markdown, or a tool it used), or by a tool (what it gave back). */
 /** A question an agent's tool asks the person, and the options to choose from; `descriptions`: what

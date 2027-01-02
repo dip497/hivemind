@@ -20,6 +20,9 @@ final class ChatSession {
     let outbox: Outbox
     private(set) var log = ChatLog()
     private(set) var files: [ReceivedFile] = []
+    /// What the agent is writing, as the chat's last words, until the log has it.
+    private(set) var writing: [ChatMarkdown.Piece] = []
+    private var written: String? = nil
     /// The conversation was told at least once: until then the chat is loading.
     private(set) var loaded = false
     let earlier = EarlierMessages()
@@ -61,6 +64,7 @@ final class ChatSession {
             self.take(told)
         }
         conversation = phone.conversation(agent: agent, listener: relay)
+        conversation?.tellWriting(listener: relay)
         sentFiles = phone.sentFiles(agent: agent, listener: SentFilesRelay { [weak self] files in
             guard let self, self.generation == current else { return }
             self.listed(files)
@@ -86,13 +90,26 @@ final class ChatSession {
                     earlier.stage = .ready
                 }
                 arrived(log.rows[change.appended])
+                readWriting()
                 view?.apply(updated: change.updated.map { log.rows[$0].id })
                 if anew, log.rows.count < Self.few { loadEarlier() }
+            case .writing:
+                if readWriting() { view?.apply(updated: []) }
             case .ended(let why):
                 loaded = true
                 if log.end(why) { view?.apply(updated: []) }
             }
         }
+    }
+
+    /// Reads what the agent is writing now: whether that changed.
+    @discardableResult
+    private func readWriting() -> Bool {
+        let now = conversation?.writing()
+        guard now != written else { return false }
+        written = now
+        writing = now.map(ChatMarkdown.pieces) ?? []
+        return true
     }
 
     /// The person's messages among `rows` are shown as being sent no more.

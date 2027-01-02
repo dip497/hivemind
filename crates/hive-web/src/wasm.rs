@@ -714,8 +714,8 @@ impl Host {
     }
 
     /// Follow what the agent of `tile` and the person said (hive-phone's `conversation::follow`):
-    /// `said` is called with `{entries, cursor, session}` for each piece, in order and once, from
-    /// the last of its session; until `until` settles or the device ends it.
+    /// `said` is called with `{entries, cursor, session, writing}` for each piece, in order and once,
+    /// from the last of its session, and with no entries as what it is writing changes; until `until` settles or the device ends it.
     pub async fn conversation(
         &self,
         workspace: String,
@@ -729,6 +729,7 @@ impl Host {
                 "cursor": piece.cursor,
                 "session": piece.session,
                 "before": piece.before,
+                "writing": piece.writing,
             });
             if let Ok(piece) = to_js(&piece) {
                 let _ = said.call1(&JsValue::NULL, &piece);

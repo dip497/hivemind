@@ -718,11 +718,12 @@ async fn run(args: Args) -> Result<()> {
                             entries,
                             cursor,
                             session,
+                            writing,
                             ..
                         } = piece;
                         println!(
                             "{}",
-                            json!({ "entries": entries, "cursor": cursor, "session": session })
+                            json!({ "entries": entries, "cursor": cursor, "session": session, "writing": writing })
                         );
                     } else {
                         if anew {
@@ -783,10 +784,10 @@ async fn run(args: Args) -> Result<()> {
                             entries,
                             cursor,
                             session,
+                            writing,
                             ..
                         } = piece;
-                        let said =
-                            json!({ "entries": entries, "cursor": cursor, "session": session });
+                        let said = json!({ "entries": entries, "cursor": cursor, "session": session, "writing": writing });
                         println!("{}", json!({ "said": said }));
                     } else {
                         for e in &piece.entries {

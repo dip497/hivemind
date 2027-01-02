@@ -14,7 +14,8 @@ for that answer, and exits 0 printing nothing when the host is not there.
 | `HIVE_EVENT`, `HIVE_EVENT_OUTCOME`, `HIVE_EVENT_KIND` | `emit:` entries | the canonical event the generic script reports |
 | `HIVE_EVENT_ANSWER` | `emit:` entries with `answer:` | `1`: the script waits for the answer and prints it |
 | `HIVE_EVENT_REPLY` | `emit: turn.ended` entries with `reply:` | the payload's field that holds the turn's reply |
-| `HIVE_EVENT_KEEP` | the spawn env of an agent with hooks; `emit:` entries with `answer:` | the payload's keys the native hook passes on, comma separated |
+| `HIVE_EVENT_WRITING` | `writing:` entries, in place of `HIVE_EVENT` | the payload's fields that hold a piece of a message: its id, the piece's place, its text, comma separated |
+| `HIVE_EVENT_KEEP` | the spawn env of an agent with hooks; `emit:` entries with `answer:` or `reply:`, `writing:` entries | the payload's keys the native hook passes on, comma separated |
 | `HIVE_SDK` | a plugin's own scripts; the spawn env of an agent with `launch.hcp`, for a plugin that runs inside it | path of the SDK to `require` |
 | `HIVE_HOOK_SOCK` | the same | the host socket |
 | `HIVE_PLAN_SOCK` | a plugin's own scripts | the plan-review socket |
@@ -38,6 +39,13 @@ no control plane behind it, the daemon hears events itself and refuses every req
 - **Event** — the notification `{"jsonrpc":"2.0","method":"agent.event","params":{…}}`, `params`
   per `agent-event.schema.json`, after `initialize`. No reply. The host drops fields outside the
   schema.
+- **Writing** — the notification `agent.writing {"tileId","message","part","text"}`, after
+  `initialize`: the next piece of a message the agent is writing, `part` counting that message's
+  pieces from 0. No reply. Each may come on a connection of its own, so the host puts them in order
+  by `part`. It is text an agent wrote, so it is no `agent.event`: the daemon hears nothing of it, and it
+  is never kept on disk nor sent to push; the control plane hands it to whoever follows the agent's
+  conversation (`agents.md` "Conversation"). A subagent's text is not sent. A hook sends at most
+  128 K characters in one; the rest is read from the session file.
 - **Requests**, after `initialize`:
   - `agent.reply {"tileId","text"}` → `{"ok":true}`. The turn's reply for `hive ctl read`, sent
     before the `turn.ended` it belongs to. Never forwarded on the event stream or to push. A hook
@@ -72,6 +80,10 @@ the wait. No door, or nothing sent back: it prints nothing and exits 0.
 The daemon runs the hive-net its starter names in `HIVEMIND_HIVE_NET` (the app and `hive daemon`
 name the one they found), after one empty hook went through it. On Windows, and without one, the
 script runs.
+
+An entry with `writing:` is wired only to the native hook, never the script: the agent waits for it on
+every few lines it writes, and starting a runtime each time would slow it. An agent that can say what
+it writes from inside itself (an extension, as pi's) sends `agent.writing` on its own.
 
 ## Plan review (on `HIVE_PLAN_SOCK`)
 

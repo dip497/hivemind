@@ -16,10 +16,11 @@ import { createHash } from "node:crypto";
 import { shq } from "./shq.js";
 import type { AgentHookEntry, AgentHooks, AgentProviderDef } from "./types.js";
 import type { HookScript, LaunchRequest } from "./runtime.js";
-import { EVENT_ENV, EVENT_HOOK, keptFields } from "./events.js";
+import { EVENT_ENV, EVENT_HOOK, keptFields, writingFields } from "./events.js";
 
 /** What the generic script reports for an `emit` entry. */
 function emitEnv(entry: AgentHookEntry | undefined): Record<string, string> {
+  if (entry?.writing) return { [EVENT_ENV.writing]: writingFields(entry.writing).join(","), [EVENT_ENV.keep]: keptFields(entry) };
   if (!entry?.emit) return {};
   return {
     [EVENT_ENV.event]: entry.emit,
@@ -196,9 +197,11 @@ function entryFor(
   files?: Record<string, string>,
 ): { body: Record<string, unknown>; matcher?: string } | undefined {
   if (entry.when === "supervised" && !req.supervise) return undefined;
-  const name = entry.emit ? EVENT_HOOK : entry.hook ?? "";
+  const name = entry.emit || entry.writing ? EVENT_HOOK : entry.hook ?? "";
   const hook = req.paths.hooks[name];
   if (!hook) return undefined; // the daemon does not have this script: the event is not wired
+  // The agent waits for this one on every few lines it writes: a runtime started each time is too slow.
+  if (entry.writing && !hook.exec) return undefined;
   const matcher = matcherFor(entry, req);
   const stable = hooks.stable && (req.platform ?? process.platform) !== "win32";
   const values = { command: stable ? stableHookCommand(name, hook, entry) : hookCommand(hook, req, entry, files), timeout: entry.timeout, matcher };

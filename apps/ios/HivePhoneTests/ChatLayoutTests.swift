@@ -10,12 +10,12 @@ final class ChatLayoutTests: XCTestCase {
     }
 
     private func layout(
-        _ entries: [Entry], earlier: Bool = false, files: [SentFile] = [], sending: [UUID] = [], waiting: Bool = false,
-        opened: Set<String> = []
+        _ entries: [Entry], earlier: Bool = false, files: [SentFile] = [], writing: Bool = false, sending: [UUID] = [],
+        waiting: Bool = false, opened: Set<String> = []
     ) -> ChatLayout {
         ChatLayout(
-            rows: rows(entries), earlier: earlier, files: files, ended: false, sending: sending, waiting: waiting,
-            opened: opened)
+            rows: rows(entries), earlier: earlier, files: files, writing: writing, ended: false, sending: sending,
+            waiting: waiting, opened: opened)
     }
 
     func testToolsUsedOneAfterAnotherFoldAndALoneOneDoesNot() {
@@ -27,17 +27,17 @@ final class ChatLayoutTests: XCTestCase {
             layout(entries, opened: ["e4"]).places, [.row("e1"), .row("e2"), .tools("e3"), .row("e3"), .row("e4")])
     }
 
-    func testAFileFallsWhereItWasSentAndWhatIsSentAndAskedComesLast() {
+    func testAFileFallsWhereItWasSentAndWhatIsWrittenSentAndAskedComesLast() {
         func said(_ id: String, _ at: UInt64) -> Entry { Entry(id: id, at: at, said: .person(text: id)) }
         func file(_ id: String, _ at: UInt64) -> SentFile {
             SentFile(id: id, name: "\(id).pdf", size: 1, mediaType: "application/pdf", at: at)
         }
         let sending = UUID()
         let shown = layout(
-            [said("a", 10), said("b", 30)], earlier: true, files: [file("f", 20), file("g", 40)], sending: [sending],
-            waiting: true)
+            [said("a", 10), said("b", 30)], earlier: true, files: [file("f", 20), file("g", 40)], writing: true,
+            sending: [sending], waiting: true)
         XCTAssertEqual(
-            shown.places, [.earlier, .row("a"), .file("f"), .row("b"), .file("g"), .sending(sending), .wait])
+            shown.places, [.earlier, .row("a"), .file("f"), .row("b"), .file("g"), .writing, .sending(sending), .wait])
     }
 
     func testAFoldSaysHowManyOfEachAndHowManyFailed() {

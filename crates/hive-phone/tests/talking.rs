@@ -26,6 +26,8 @@ use support::{paired_with, tmp, until, Desk, SESSION, TILE, WORKSPACE};
 struct Told {
     said: Mutex<Vec<(Vec<String>, bool)>>,
     ended: Mutex<Vec<Lost>>,
+    /// What was being written as each was told: what was said (none: nothing was), and the text.
+    wrote: Mutex<Vec<(Vec<String>, String)>>,
     /// Told the entry of this id, it is stopped a moment later.
     stop_on: Option<&'static str>,
     talking: OnceLock<Talking>,
@@ -35,11 +37,16 @@ impl Listener for Told {
     fn said(&self, entries: Vec<Entry>, anew: bool) {
         let ids: Vec<String> = entries.into_iter().map(|e| e.id).collect();
         let stop = self.stop_on.is_some_and(|id| ids.iter().any(|i| i == id));
+        self.saw(&ids);
         self.said.lock().unwrap().push((ids, anew));
         if stop {
             std::thread::sleep(Duration::from_millis(500));
             self.talking.get().unwrap().stop();
         }
+    }
+
+    fn writing(&self) {
+        self.saw(&[]);
     }
 
     fn ended(&self, why: Lost) {
@@ -48,6 +55,16 @@ impl Listener for Told {
 }
 
 impl Told {
+    /// What is being written, as the app reads it when told `said`.
+    fn saw(&self, said: &[String]) {
+        if let Some(talking) = self.talking.get() {
+            self.wrote
+                .lock()
+                .unwrap()
+                .push((said.to_vec(), talking.writing()));
+        }
+    }
+
     /// Every entry told, by id, in the order told.
     fn ids(&self) -> Vec<String> {
         let said = self.said.lock().unwrap();
@@ -95,6 +112,48 @@ async fn what_is_said_is_told_once_oldest_first_and_followed_on_from_as_far_as_i
         "{tellings:?}"
     );
     assert!(told.ended.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_the_agent_is_writing_grows_as_it_writes_across_a_dropped_connection_and_goes_as_it_is_said_whole(
+) {
+    let desk = Desk::start(47).await;
+    let phone = paired_with(&tmp("writing"), &desk);
+    let connections = Connections::new(phone.clone(), || {});
+    connections.foreground();
+    desk.say(10, entry("e1", "person", "fix the nav"));
+    let told = Arc::new(Told::default());
+    let _ = told.talking.set(Talking::start(
+        &connections,
+        &desk.id,
+        WORKSPACE,
+        TILE,
+        told.clone(),
+    ));
+    let writing = || told.talking.get().unwrap().writing();
+    assert!(until(Duration::from_secs(10), || told.ids() == ["e1"]).await);
+    assert_eq!(writing(), "");
+
+    desk.write("m1", "The nav\n");
+    assert!(until(Duration::from_secs(10), || writing() == "The nav").await);
+    desk.write("m1", "is fixed.");
+    let whole = "The nav\nis fixed.";
+    assert!(until(Duration::from_secs(10), || writing() == whole).await);
+
+    // Dropped part way: the next connection says what came so far, and it goes on from there.
+    desk.drop_connections();
+    let asked = || desk.asked_from.lock().unwrap().len() == 2;
+    assert!(until(Duration::from_secs(10), asked).await);
+    desk.write("m1", " Tests pass.");
+    let whole = "The nav\nis fixed. Tests pass.";
+    assert!(until(Duration::from_secs(10), || writing() == whole).await);
+
+    desk.say_written(20, entry("e2", "agent", whole), "m1");
+    assert!(until(Duration::from_secs(10), || told.ids() == ["e1", "e2"]).await);
+    // Told it is said, the app finds it among what is being written no more: never both.
+    let last = told.wrote.lock().unwrap().last().cloned();
+    assert_eq!(last, Some((vec!["e2".to_string()], String::new())));
+    assert_eq!(told.ids(), ["e1", "e2"]);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -11,6 +11,7 @@ import { toBareId } from "@hivemind/workspace-api/tile-id";
 import type { ToolAsked } from "@hivemind/workspace-api/agents";
 import fs from "node:fs";
 import { TAIL_BYTES, conversationStart, followConversation, lastSaidSince, pendingTool, readConversation, readEarlier, toolUse, type Said } from "./conversation.js";
+import type { RepliesBeingWritten } from "./replies-being-written.js";
 import { runsIn, tileOn, type HeldBoard } from "./needs.js";
 
 /** A session an agent keeps its conversation in: its id (empty while none is known), its file
@@ -303,6 +304,8 @@ export interface ConversationsOptions {
   transcriptOf(tile: string): Transcript | null;
   /** Whether the agent of `tile` runs on this machine, so its session file is here. */
   runsHere(tile: string): boolean;
+  /** What agents here are writing now. */
+  writing: RepliesBeingWritten;
 }
 
 /** Whoever is on this machine: the person, or a program or agent on the drive socket. A device on
@@ -336,8 +339,16 @@ export function conversations(o: ConversationsOptions): Domain<"agent.conversati
         let mine = following.get(from);
         if (!mine) following.set(from, (mine = new Map()));
         mine.get(bare)?.();
-        mine.set(bare, followAgent(() => o.transcriptOf(bare), now, first.cursor, (said, of) => from.send({ event: "agent.said", params: [bare, said.entries, said.cursor, of] })));
-        return now.file ? { ...first, session: now.session } : first;
+        const stopSaid = followAgent(() => o.transcriptOf(bare), now, first.cursor, (said, of) => {
+          o.writing.inFile(bare, said.entries);
+          const still = o.writing.now(bare).map((m) => m.message);
+          from.send({ event: "agent.said", params: [bare, said.entries, said.cursor, of, ...(still.length ? [still] : [])] });
+        });
+        const stopWriting = o.writing.follow(bare, (piece) => from.send({ event: "agent.writing", params: [bare, piece] }));
+        mine.set(bare, () => { stopSaid(); stopWriting(); });
+        o.writing.inFile(bare, first.entries);
+        const writing = o.writing.now(bare);
+        return { ...first, ...(now.file ? { session: now.session } : {}), ...(writing.length ? { writing } : {}) };
       },
       // What was said earlier in its session, a page at a time, asked for when the person wants it.
       "agent.conversationBefore": (from, tile, session, before) => {

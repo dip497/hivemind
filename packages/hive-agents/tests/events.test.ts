@@ -70,6 +70,25 @@ describe("an entry that hands over the turn's reply", () => {
   });
 });
 
+describe("an entry that hands over what the agent is writing", () => {
+  const writing = { message: "message_id", part: "index", text: "delta" };
+  const rendered = (hooks: LaunchRequest["paths"]["hooks"]) => renderHookEvents(defFromManifest(manifest({ MessageDisplay: { writing, timeout: 2 }, Stop: { emit: "turn.ended" } })).hooks!, req({ paths: { ...req().paths, hooks } }))!;
+
+  test("runs as the native hook, told the payload's fields and passed no others; where only the script would run, the agent is not made to wait for it", () => {
+    const native = rendered({ event: { exec: "/app/hive-net", path: "hook", arg: "/ud/door.sock" } });
+    const cmd = (native.MessageDisplay as Array<{ hooks: Array<{ command: string }> }>)[0]!.hooks[0]!.command;
+    expect(cmd).toContain("HIVE_EVENT_WRITING='message_id,index,delta' HIVE_EVENT_KEEP='session_id,agent_id,background_tasks,message_id,index,delta'");
+    expect(cmd).not.toContain("HIVE_EVENT=");
+    expect(Object.keys(rendered(req().paths.hooks))).toEqual(["Stop"]);
+  });
+
+  test("refused: beside an event or a script, and without each of the three fields by name", () => {
+    for (const entry of [{ writing, emit: "turn.ended" }, { writing, hook: "stop" }, { writing: { message: "a", part: "b" } }, { writing: { ...writing, text: "a,b" } }, { writing: { ...writing, more: "x" } }, { writing: true }]) {
+      expect(() => defFromManifest(manifest({ MessageDisplay: entry })), JSON.stringify(entry)).toThrow();
+    }
+  });
+});
+
 test("an entry that reports is refused without the launch that gives the agent its tile's token, which every report signs in with", () => {
   const events = { SessionStart: { emit: "session.started" } };
   expect(defFromManifest(manifest(events)).hooks!.events.SessionStart).toEqual({ emit: "session.started" });

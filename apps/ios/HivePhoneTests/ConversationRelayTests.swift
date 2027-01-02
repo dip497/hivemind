@@ -11,6 +11,7 @@ final class ConversationRelayTests: XCTestCase {
         // Told on a thread of the core's while the main thread waits, not yet free to take any.
         DispatchQueue.global().sync {
             relay.said(entries: [personSays("e1")], anew: true)
+            relay.changed()
             relay.said(entries: [agentSays("e2")], anew: false)
             relay.ended(why: .refused(why: "no agent runs there"))
         }
@@ -18,6 +19,7 @@ final class ConversationRelayTests: XCTestCase {
 
         XCTAssertEqual(taken.passes, [[
             .said([personSays("e1")], anew: true),
+            .writing,
             .said([agentSays("e2")], anew: false),
             .ended(.refused(why: "no agent runs there")),
         ]])

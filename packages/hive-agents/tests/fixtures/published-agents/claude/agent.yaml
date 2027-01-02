@@ -543,6 +543,11 @@ hooks:
         chosen: answers
         # A plan is reviewed by its own hook.
         leave: [ExitPlanMode]
+    # What it is writing, each few lines as they are done, for the chats that follow it. It waits
+    # for each, so this runs only as hive-net's own hook.
+    MessageDisplay:
+      writing: {message: message_id, part: index, text: delta}
+      timeout: 2
     Elicitation:
       emit: input.requested
       kind: question

@@ -116,6 +116,86 @@ pub struct Piece {
     pub session: String,
     /// Where what was said earlier ends, in the answer to asking from no cursor: 0 when nothing was.
     pub before: Option<u64>,
+    /// What the agent is writing now, in markdown, as far as it came; empty when nothing. A piece
+    /// with no entries says only this.
+    pub writing: String,
+}
+
+/// A message the agent is writing (spec/agents.md "Conversation"): its text, of `parts` pieces.
+#[derive(Debug, Clone, Deserialize)]
+struct BeingWritten {
+    message: String,
+    parts: u64,
+    text: String,
+}
+
+/// The next piece of a message the agent is writing.
+#[derive(Debug, Clone, Deserialize)]
+struct NextPart {
+    message: String,
+    part: u64,
+    text: String,
+}
+
+/// What the agent is writing, kept in step with the device: as its answer says it, then each piece
+/// after, until the session file has the message.
+#[derive(Default)]
+struct Writing {
+    answered: bool,
+    early: Vec<Value>,
+    messages: Vec<BeingWritten>,
+}
+
+impl Writing {
+    /// The answer came: `now`, then the pieces that came before it, as far as they go on from it.
+    fn answered(&mut self, now: Option<&Value>) {
+        self.answered = true;
+        self.messages = now
+            .and_then(|now| serde_json::from_value(now.clone()).ok())
+            .unwrap_or_default();
+        for piece in std::mem::take(&mut self.early) {
+            self.wrote(&piece);
+        }
+    }
+
+    /// The next piece, or null: nothing is being written. One that does not go on from what was
+    /// told is left out: the finished message has it.
+    fn wrote(&mut self, piece: &Value) {
+        if !self.answered {
+            return self.early.push(piece.clone());
+        }
+        if piece.is_null() {
+            return self.messages.clear();
+        }
+        let Ok(next) = serde_json::from_value::<NextPart>(piece.clone()) else {
+            return;
+        };
+        match self.messages.iter_mut().find(|m| m.message == next.message) {
+            Some(m) if m.parts == next.part => {
+                m.text.push_str(&next.text);
+                m.parts += 1;
+            }
+            None if next.part == 0 => self.messages.push(BeingWritten {
+                message: next.message,
+                parts: 1,
+                text: next.text,
+            }),
+            _ => {}
+        }
+    }
+
+    /// Only the messages `still` names are being written now: none, when it is left out.
+    fn keep(&mut self, still: Option<&Value>) {
+        let still = still.and_then(Value::as_array);
+        self.messages.retain(|m| {
+            still.is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(&m.message)))
+        });
+    }
+
+    fn text(&self) -> String {
+        let texts: Vec<&str> = self.messages.iter().map(|m| m.text.trim()).collect();
+        texts.join("\n\n").trim().to_string()
+    }
 }
 
 /// A page of what was said earlier: its entries, and where what was said before them ends.
@@ -241,8 +321,9 @@ pub async fn tool(
 
 /// Follow the conversation of the agent of `tile` in `workspace`, on `connection` to the device
 /// that holds it, from the cursor in the session `from` names (none, or a session the agent keeps
-/// no more: the last of it): `said` is handed each piece, in order and once, until the device
-/// closes the stream. A session the agent begins since comes from the last of it.
+/// no more: the last of it): `said` is handed each piece, in order and once, and what the agent is
+/// writing as it changes, until the device closes the stream. A session the agent begins since
+/// comes from the last of it.
 pub async fn follow(
     connection: &Connection,
     workspace: &str,
@@ -257,6 +338,7 @@ pub async fn follow(
     };
     let asked = w.ask("agent.conversation", params).await?;
     let mut handed = Handed::default();
+    let mut writing = Writing::default();
     loop {
         let Some(message) = crate::workspace::read_message(&mut w.recv).await? else {
             return Ok(());
@@ -268,13 +350,21 @@ pub async fn follow(
                 .and_then(Value::as_u64)
                 .context("the device did not say how far the conversation goes")?;
             let session = answer.get("session").and_then(Value::as_str);
+            writing.answered(answer.get("writing"));
             let piece = Piece {
                 entries: read_entries(&answer["entries"]),
                 cursor,
                 session: session.unwrap_or_default().to_string(),
                 before: answer.get("before").and_then(Value::as_u64),
+                writing: String::new(),
             };
-            handed.answered(piece).into_iter().for_each(&mut said);
+            let pieces = handed.answered(piece).into_iter();
+            pieces
+                .map(|piece| Piece {
+                    writing: writing.text(),
+                    ..piece
+                })
+                .for_each(&mut said);
             continue;
         }
         let events = match message {
@@ -282,11 +372,29 @@ pub async fn follow(
             m => vec![m],
         };
         for e in events {
-            if e.get("event").and_then(Value::as_str) != Some("agent.said") {
-                continue;
-            }
+            let event = e.get("event").and_then(Value::as_str);
             let params = e.get("params").and_then(Value::as_array);
             let at = |i: usize| params.and_then(|p| p.get(i));
+            if event == Some("agent.writing") {
+                if at(0).and_then(Value::as_str) != Some(tile) {
+                    continue;
+                }
+                let was = writing.text();
+                writing.wrote(at(1).unwrap_or(&Value::Null));
+                if let (true, Some((session, cursor))) = (writing.text() != was, &handed.last) {
+                    said(Piece {
+                        entries: vec![],
+                        cursor: *cursor,
+                        session: session.clone(),
+                        before: None,
+                        writing: writing.text(),
+                    });
+                }
+                continue;
+            }
+            if event != Some("agent.said") {
+                continue;
+            }
             let (Some(about), Some(cursor), Some(session)) = (
                 at(0).and_then(Value::as_str),
                 at(2).and_then(Value::as_u64),
@@ -297,11 +405,13 @@ pub async fn follow(
             if about != tile {
                 continue;
             }
+            writing.keep(at(4));
             let piece = Piece {
                 entries: read_entries(at(1).unwrap_or(&Value::Null)),
                 cursor,
                 session: session.to_string(),
                 before: None,
+                writing: writing.text(),
             };
             handed.sent(piece).into_iter().for_each(&mut said);
         }
@@ -326,7 +436,34 @@ mod tests {
             cursor,
             session: session.into(),
             before: None,
+            writing: String::new(),
         }
+    }
+
+    #[test]
+    fn what_is_being_written_grows_piece_by_piece_and_goes_with_the_messages_the_device_still_names(
+    ) {
+        let part = |message: &str, part: u64, text: &str| json!({ "message": message, "part": part, "text": text });
+        let mut writing = Writing::default();
+        // Sent before the answer: one the answer has already, and the next.
+        writing.wrote(&part("m1", 1, "two\n"));
+        writing.wrote(&part("m1", 2, "three\n"));
+        writing.answered(Some(
+            &json!([{ "message": "m1", "parts": 2, "text": "one\ntwo\n" }]),
+        ));
+        assert_eq!(writing.text(), "one\ntwo\nthree");
+        // One that skips a piece, and a message heard only from its middle, are left out.
+        writing.wrote(&part("m1", 4, "five"));
+        writing.wrote(&part("m3", 1, "its second"));
+        writing.wrote(&part("m2", 0, "Next."));
+        assert_eq!(writing.text(), "one\ntwo\nthree\n\nNext.");
+        writing.keep(Some(&json!(["m2"])));
+        assert_eq!(writing.text(), "Next.");
+        writing.keep(None);
+        assert_eq!(writing.text(), "");
+        writing.wrote(&part("m4", 0, "Failed"));
+        writing.wrote(&Value::Null);
+        assert_eq!(writing.text(), "");
     }
 
     fn cursors(pieces: &[Piece]) -> Vec<(u64, &str)> {

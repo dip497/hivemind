@@ -288,7 +288,7 @@ export interface AgentHome {
 /** One hook of ours, wired into an agent's own configuration format. */
 export interface AgentHookEntry {
   /** Which of Hivemind's hook scripts (`tracker`, `plan`, `approval`, …). Exactly one of
-   *  `hook` and `emit`. */
+   *  `hook`, `emit` and `writing`. */
   hook?: string;
   /** The canonical event this native event reports; rendered as the generic `event` script. */
   emit?: AgentEventName;
@@ -307,7 +307,14 @@ export interface AgentHookEntry {
   /** `turn.ended` only: the field of the agent's payload that holds the turn's reply, handed to
    *  the host ahead of the turn's end. */
   reply?: string;
+  /** The native event hands over what the agent is writing, a piece at a time: where in its payload.
+   *  Wired only where the native hook runs, as the agent waits for each. */
+  writing?: HookWriting;
 }
+
+/** The fields of the payload that hold a piece of a message being written: the message's id, the
+ *  piece's place in it from 0, and its text. */
+export interface HookWriting { message: string; part: string; text: string }
 
 /** What a hook prints to answer what its agent asks: a map each, filled. `{message}` is the
  *  reason a person gave for a denial; `{input}` the tool's input with the chosen answer set. */
