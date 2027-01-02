@@ -112,6 +112,7 @@ import { deviceFolders } from "@hivemind/host/device-files";
 import { agents } from "@hivemind/host/agents";
 import { Terminals, type SessionOutput, type StartOpts } from "@hivemind/host/terminals";
 import { TileLines } from "@hivemind/host/tile-lines";
+import { RepliesBeingWritten } from "@hivemind/host/replies-being-written";
 import { TileActivity } from "@hivemind/host/tile-activity";
 import { startSpawned, wakeSpawned } from "@hivemind/host/spawned";
 import { Layouts, type Shown } from "@hivemind/host/store";
@@ -1358,6 +1359,7 @@ function hostStarted() {
 /** Each tile's last line (what its agent last said, or its screen last showed), for the windows and
  *  devices that watch it (`tile.watchLines`), and for the person's phone's Home, told as one
  *  changes. */
+const repliesBeingWritten = new RepliesBeingWritten();
 const tileLines = new TileLines({
   server: () => workspaceServer, changed: () => homeLinesChanged(),
   transcriptOf: (bare) => transcriptOf(heldBoards(workspaceStore()), bare, path.join(app.getPath("userData"), TILE_SESSIONS_DIR)),
@@ -1374,6 +1376,7 @@ const control: ControlPlane = new ControlPlane({
   dir: () => app.getPath("userData"),
   waitsChanged: () => agentFeed()?.changed(),
   lines: tileLines,
+  writing: repliesBeingWritten,
   waitingOf: (bare) => agentFeed()?.waitingOf(bare),
   publish: (event, ...params) => workspaceServer.publish(event, ...params),
   // Used by agent.send and pipe forwarding.
@@ -1751,6 +1754,7 @@ const workspaceServer: WorkspaceServer = new WorkspaceServer([
   conversations({
     transcriptOf: (bare) => transcriptOf(heldBoards(workspaceStore()), bare, path.join(app.getPath("userData"), TILE_SESSIONS_DIR)),
     runsHere: (bare) => !isRemote(runsIn(heldBoards(workspaceStore()), bare)),
+    writing: repliesBeingWritten,
   }),
   // The community views here on the person's phone, their host run here (P8).
   views({

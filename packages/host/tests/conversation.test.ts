@@ -18,6 +18,7 @@ import { AuditLog } from "@hivemind/workspace-host/audit-log";
 import { readAgentManifest } from "@hivemind/agents/load";
 import { EARLIER_BYTES_MAX, followConversation, lastSaidSince, pendingTool, readConversation, readEarlier, TAIL_BYTES, TAIL_ENTRIES, TOOL_MAX, toolUse } from "../src/conversation.ts";
 import { askingOf, conversationOf, conversations, transcriptOf, type Transcript } from "../src/conversations.ts";
+import { RepliesBeingWritten } from "../src/replies-being-written.js";
 import { manifestFacts } from "../src/agent-list.ts";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hm-conversation-"));
@@ -112,7 +113,7 @@ test("followed, what is written next is handed on as it comes, a line once it en
 /** A server of conversations, the agent of `t1` keeping the session `kept()` says, and how to
  *  connect a caller to it. */
 function served(kept: () => Transcript | null, runsHere = (tile: string) => tile === "t1") {
-  const server = new WorkspaceServer([conversations({ transcriptOf: (tile) => (tile === "t1" || tile === "t2" ? kept() : null), runsHere })], new Intents(new AuditLog({ file: path.join(tmp, "audit.jsonl") })));
+  const server = new WorkspaceServer([conversations({ transcriptOf: (tile) => (tile === "t1" || tile === "t2" ? kept() : null), runsHere, writing: new RepliesBeingWritten() })], new Intents(new AuditLog({ file: path.join(tmp, "audit.jsonl") })));
   const client = () => {
     const closing = new AbortController();
     const got: EventMessage[] = [];
@@ -218,7 +219,7 @@ test("asked for a tool use an agent made, the caller is answered it unfolded; on
 test("asked before the agent has said anything, its session file not yet there, the caller is answered nothing, then once its file is there sent the last of it and what is written to it; a tile where no agent keeps a conversation is not looked at again", async () => {
   let kept: Transcript = { session: "s1", file: null, format: FORMAT };
   let asked = 0;
-  const server = new WorkspaceServer([conversations({ transcriptOf: (tile) => (tile === "t1" ? kept : (asked++, null)) })], new Intents(new AuditLog({ file: path.join(tmp, "audit.jsonl") })));
+  const server = new WorkspaceServer([conversations({ transcriptOf: (tile) => (tile === "t1" ? kept : (asked++, null)), writing: new RepliesBeingWritten() })], new Intents(new AuditLog({ file: path.join(tmp, "audit.jsonl") })));
   const closing = new AbortController();
   const got: EventMessage[] = [];
   const phone: Connection & { got: EventMessage[]; go(): void } = { actor: { kind: "person" }, got, send: (m) => got.push(m), closed: closing.signal, go: () => closing.abort() };

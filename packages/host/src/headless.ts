@@ -91,6 +91,7 @@ import { startSpawned, wakeSpawned } from "./spawned.js";
 import { Layouts } from "./store.js";
 import { Terminals, type SessionBackend } from "./terminals.js";
 import { TileLines } from "./tile-lines.js";
+import { RepliesBeingWritten } from "./replies-being-written.js";
 import { TileActivity } from "./tile-activity.js";
 
 export interface HeadlessHostOptions {
@@ -307,6 +308,7 @@ export async function startHeadlessHost(o: HeadlessHostOptions): Promise<Headles
     runsHere: (bare) => !isRemote(runsIn(heldBoards(store), bare)),
     reports: (bare) => !!manifestOf(heldBoards(store), bare)?.caps.turnSignal,
   });
+  const writing = new RepliesBeingWritten();
   const api: WorkspaceServer = new WorkspaceServer([
     ...workspaceDomains,
     layouts.domain,
@@ -383,6 +385,7 @@ export async function startHeadlessHost(o: HeadlessHostOptions): Promise<Headles
     conversations({
       transcriptOf: (bare) => transcriptOf(heldBoards(store), bare, path.join(o.dir, TILE_SESSIONS_DIR)),
       runsHere: (bare) => !isRemote(runsIn(heldBoards(store), bare)),
+      writing,
     }),
     // The community views installed here on the person's phone, their host run here (P8).
     views({
@@ -427,6 +430,7 @@ export async function startHeadlessHost(o: HeadlessHostOptions): Promise<Headles
     dir: () => o.dir,
     waitsChanged: () => agentFeed?.changed(),
     lines: tileLines,
+    writing,
     waitingOf: (bare) => agentFeed?.waitingOf(bare),
     publish: (event, ...params) => api.publish(event, ...params),
     write: writeTile,
