@@ -33,6 +33,9 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--canvas); color: var(--text); }
+/* Opened from an iPhone's Home Screen, the page is given the screen less its status bar, though it
+   starts under that bar; a root as tall as the screen gets the rest. */
+@media (display-mode: standalone) { html { height: 100lvh; } }
 /* iOS enlarges text when the phone turns sideways and keeps it enlarged once it turns back. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {

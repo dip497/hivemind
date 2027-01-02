@@ -9,6 +9,7 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Fixed: the phone page opened from an iPhone's Home Screen reaches the bottom of the screen; its tabs and reply box sat about a status bar's height too high.
 - Added: the iPhone app does what the phone page in a browser does in an agent's chat. A message shows as it goes and, when it fails, stays with **Try again** and **Put back**; earlier messages load above; tools used one after another fold into one line; files an agent sends can be downloaded and saved; `/` lists the agent's commands; up to four photos go with a message; several questions are asked one at a time. A tap in the terminal clicks, a lost connection is said, and Home shows what an agent left running and can hide asleep agents.
 - Added: the iPhone app looks like your computer: its colours, its terminal's, and its wallpaper (a scene, a photo, a video or a live wallpaper) behind Home and Settings, and behind a chat while tool content is see-through.
 - Added: choose where links and files you click in a terminal open, in **Settings → Links and files**: in Hivemind, as now, or in your default browser and default apps. Also `hive config set open.links` and `open.files`. Scripts still open in the Code tile.
