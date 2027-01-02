@@ -10,6 +10,8 @@ enum ChatPlace: Hashable {
     case tools(String)
     /// A file the agent sent, by its id.
     case file(String)
+    /// What the agent is writing.
+    case writing
     /// Why the chat is told no more.
     case note
     /// A message the conversation does not have yet.
@@ -19,8 +21,8 @@ enum ChatPlace: Hashable {
 }
 
 /// What the chat shows, in order: what was said, each run of two or more tools folded into one line
-/// until opened, each file where it falls among what was said, then what is being sent and what the
-/// agent waits on.
+/// until opened, each file where it falls among what was said, then what the agent is writing, what is
+/// being sent and what the agent waits on.
 struct ChatLayout: Equatable {
     private(set) var places: [ChatPlace] = []
     /// The rows of each fold, by its first one's id.
@@ -29,7 +31,7 @@ struct ChatLayout: Equatable {
     init() {}
 
     init(
-        rows: [ChatRow], earlier: Bool, files: [SentFile], ended: Bool, sending: [UUID], waiting: Bool,
+        rows: [ChatRow], earlier: Bool, files: [SentFile], writing: Bool = false, ended: Bool, sending: [UUID], waiting: Bool,
         opened: Set<String>
     ) {
         if earlier { places.append(.earlier) }
@@ -63,6 +65,7 @@ struct ChatLayout: Equatable {
         }
         closeRun()
         places += left.map { .file($0.id) }
+        if writing { places.append(.writing) }
         if ended { places.append(.note) }
         places += sending.map { .sending($0) }
         if waiting { places.append(.wait) }

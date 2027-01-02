@@ -80,6 +80,8 @@ final class ChatView: UIView, UITableViewDelegate {
     private var wait: ChatWait? = nil
     private var sending: [Outgoing] = []
     private var layout = ChatLayout()
+    /// What the agent was writing, as last drawn.
+    private var written: [ChatMarkdown.Piece] = []
     /// Rows of the folds of tools the person opened.
     private var opened: Set<String> = []
     private lazy var source = UITableViewDiffableDataSource<Int, ChatPlace>(tableView: list) { [weak self] table, path, place in
@@ -185,16 +187,19 @@ final class ChatView: UIView, UITableViewDelegate {
         let before = layout
         layout = ChatLayout(
             rows: session.log.rows, earlier: session.hasEarlier, files: session.files.map(\.file),
-            ended: session.log.ended != nil, sending: sending.map(\.id), waiting: wait != nil, opened: opened)
+            writing: !session.writing.isEmpty, ended: session.log.ended != nil, sending: sending.map(\.id), waiting: wait != nil, opened: opened)
         var next = NSDiffableDataSourceSnapshot<Int, ChatPlace>()
         next.appendSections([0])
         next.appendItems(layout.places)
         let shown = Set(source.snapshot().itemIdentifiers)
         let changed = Set(updated)
+        let writes = session.writing != written
+        written = session.writing
         let again = layout.places.filter { place in
             guard shown.contains(place) else { return false }
             switch place {
             case .row(let id): return changed.contains(id)
+            case .writing: return writes
             case .tools(let id):
                 return layout.folds[id] != before.folds[id]
                     || layout.folds[id]?.contains { changed.contains(session.log.rows[$0].id) } == true
@@ -290,6 +295,8 @@ final class ChatView: UIView, UITableViewDelegate {
         case .file(let id):
             guard let file = session.files.first(where: { $0.file.id == id }) else { return nil }
             return .file(file, fetch: { [weak session] in session?.fetch(file) }, save: { [weak self] in self?.save(file) })
+        case .writing:
+            return .row(ChatRow(id: "writing", at: 0, said: .agent(session.writing)))
         case .note:
             return session.log.ended.map { .note(ChatLog.words($0)) }
         case .sending(let id):
