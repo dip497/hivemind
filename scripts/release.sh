@@ -93,9 +93,10 @@ for f in "${files[@]}"; do
     if [ "$DRY" = "1" ]; then
       printf "  (dry) %s\n" "$f"
     else
-      # In-place sed: match the FIRST "version": "..." (top-level field).
-      sed -i.bak -E "0,/(\"version\"[[:space:]]*:[[:space:]]*\")[^\"]+(\")/s//\1$NEXT\2/" "$f"
-      rm -f "$f.bak"
+      # The FIRST "version": "..." (top-level field). Perl: a Mac's sed has no first-match form,
+      # and changed nothing without an error.
+      NEXT="$NEXT" perl -0pi -e 's/("version"\s*:\s*")[^"]+/$1$ENV{NEXT}/' "$f"
+      grep -q "\"version\": *\"$NEXT\"" "$f" || die "$f: the version was not changed"
       printf "  %s\n" "$f"
     fi
   fi
@@ -123,8 +124,7 @@ if [ -f CHANGELOG.md ] && [ "$DRY" = "0" ]; then
         { print }
       ' CHANGELOG.md > "$tmp" && mv "$tmp" CHANGELOG.md
       # Update the comparison link footer.
-      sed -i.bak -E "s|^\[Unreleased\]: .*$|[Unreleased]: https://github.com/dip497/hivemind/compare/v$NEXT...HEAD\n[$NEXT]: https://github.com/dip497/hivemind/releases/tag/v$NEXT|" CHANGELOG.md
-      rm -f CHANGELOG.md.bak
+      NEXT="$NEXT" perl -pi -e 's{^\[Unreleased\]: .*$}{[Unreleased]: https://github.com/dip497/hivemind/compare/v$ENV{NEXT}...HEAD\n[$ENV{NEXT}]: https://github.com/dip497/hivemind/releases/tag/v$ENV{NEXT}}' CHANGELOG.md
       say "CHANGELOG.md: added [$NEXT] section. EDIT IT before pushing."
     fi
   fi
@@ -140,7 +140,8 @@ git diff --quiet && die "nothing changed (was the version already $NEXT?)"
 
 # 5. Commit + tag.
 say "committing + tagging"
-git add -A
+# Only files git knows: an untracked one of yours is never released.
+git add -u
 git commit -m "chore(release): $TAG"
 git tag -a "$TAG" -m "$TAG"
 

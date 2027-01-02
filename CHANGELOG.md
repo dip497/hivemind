@@ -9,6 +9,7 @@ Each release is published to [GitHub Releases](https://github.com/dip497/hivemin
 
 ## [Unreleased]
 
+- Fixed: on a Mac, an update downloaded while Claude agents run is installed when Hivemind restarts. The updater took the agents for the app, so it waited for as long as any was open.
 - Fixed: agents no longer move your canvas to take a picture of a page. A screenshot or recording of a Browser tile out of your view never finished, so agents brought the tile forward with `hive ctl focus`. It now works wherever you are looking.
 - Changed: `hive ctl focus` run by an agent shows a note with **Show** in place of moving you and your keyboard to its tile. To be taken there as before, choose **Go to it** in **Settings → Agents → When an agent starts an agent or shows a tile**.
 - Added: on a Mac trackpad, a two-finger swipe sideways over the Layers panel switches workspace, as swiping between Spaces does. The panel follows your fingers, and the next workspace's panel slides in beside it with its name and a row for each of its tiles. This stays smooth while a workspace is still opening. Nothing is decided until you lift your fingers: past halfway, or flicked, it switches; otherwise it snaps back. Past the first or last workspace it pulls into a dark gap and snaps back. One swipe moves one workspace, and you can swipe again at once. Over the canvas a sideways scroll still pans.
